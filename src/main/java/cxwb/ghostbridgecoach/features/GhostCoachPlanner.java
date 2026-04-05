@@ -131,11 +131,6 @@ public final class GhostCoachPlanner {
         // State machine: commit or persist pattern
         CoachPlan resultPlan = handlePatternState(detectedPattern, state, features, snapshot, playerPos, currentTime);
         
-        // DEBUG: Log ghost count
-        if (resultPlan != null && resultPlan.isActive()) {
-            System.out.println("[GhostCoachPlanner] Pattern: " + resultPlan.pattern + ", Ghost count: " + resultPlan.getGhostCount());
-        }
-        
         // Store valid plan for persistence
         if (resultPlan != null && resultPlan.isActive()) {
             lastValidPlan = resultPlan;

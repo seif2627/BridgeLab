@@ -2139,36 +2139,13 @@ public class DetectionEngine {
     }
 
     private void renderCoachPlan(long now) {
-        LOGGER.info("renderCoachPlan CALLED");
-
         if (lastCoachPlan == null || !lastCoachPlan.isActive() || mc.thePlayer == null) {
-            LOGGER.info("renderCoachPlan: Skipping - lastCoachPlan null/invalid or player null");
             return;
         }
 
-        // DEBUG: Log ghost count
-        LOGGER.info("renderCoachPlan: Ghost count: " + lastCoachPlan.getGhostCount() + ", Pattern: " + lastCoachPlan.pattern);
-
-        // CRITICAL FIX: Disable depth testing to make boxes visible through blocks
-        GlStateManager.disableDepth();
-        
-        // HARD TEST: Render a solid box at player position + forward (0, 0, +1)
-        // This tests if the rendering pipeline works at all
-        BlockPos testPos = new BlockPos(
-            mc.thePlayer.posX,
-            mc.thePlayer.posY,
-            mc.thePlayer.posZ + 1.0D
-        );
-        AxisAlignedBB testBox = new AxisAlignedBB(testPos.getX(), testPos.getY(), testPos.getZ(),
-            testPos.getX() + 1.0D, testPos.getY() + 1.0D, testPos.getZ() + 1.0D);
-        LOGGER.info("renderCoachPlan: Rendering TEST box at " + testPos + " (player pos: " + mc.thePlayer.getPosition() + ")");
-        drawFilledBox(testBox, 0xFF0000, 200); // Red box with high alpha
-        RenderGlobal.drawOutlinedBoundingBox(testBox, 255, 0, 0, 255); // Red outline
-        
         // Render all ghost blocks
         for (int i = 0; i < lastCoachPlan.getGhostCount(); i++) {
             BlockPos ghostPos = lastCoachPlan.ghostPositions.get(i);
-            LOGGER.info("renderCoachPlan: Rendering ghost " + i + " at " + ghostPos);
             
             if (mc.thePlayer.getDistanceSq(ghostPos.getX() + 0.5D, ghostPos.getY() + 0.5D,
                 ghostPos.getZ() + 0.5D) > 64.0D) {
