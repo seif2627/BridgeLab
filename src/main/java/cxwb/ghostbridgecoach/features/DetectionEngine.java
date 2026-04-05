@@ -397,7 +397,10 @@ public class DetectionEngine {
         GlStateManager.enableBlend();
         GlStateManager.disableTexture2D();
         GlStateManager.disableLighting();
+        GlStateManager.disableAlpha();
+        GlStateManager.disableCull();
         GlStateManager.depthMask(false);
+        GlStateManager.disableDepth();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
 
         if (renderCoach) {
@@ -429,6 +432,9 @@ public class DetectionEngine {
         }
 
         GlStateManager.depthMask(true);
+        GlStateManager.enableDepth();
+        GlStateManager.enableCull();
+        GlStateManager.enableAlpha();
         GlStateManager.enableLighting();
         GlStateManager.enableTexture2D();
         GlStateManager.disableBlend();
@@ -2154,14 +2160,17 @@ public class DetectionEngine {
 
     private void renderCoachPlan(long now) {
         LOGGER.info("renderCoachPlan CALLED");
-        
+
         if (lastCoachPlan == null || !lastCoachPlan.isActive() || mc.thePlayer == null) {
             LOGGER.info("renderCoachPlan: Skipping - lastCoachPlan null/invalid or player null");
             return;
         }
-        
+
         // DEBUG: Log ghost count
         LOGGER.info("renderCoachPlan: Ghost count: " + lastCoachPlan.getGhostCount() + ", Pattern: " + lastCoachPlan.pattern);
+
+        // CRITICAL FIX: Disable depth testing to make boxes visible through blocks
+        GlStateManager.disableDepth();
         
         // HARD TEST: Render a solid box at player position + forward (0, 0, +1)
         // This tests if the rendering pipeline works at all
