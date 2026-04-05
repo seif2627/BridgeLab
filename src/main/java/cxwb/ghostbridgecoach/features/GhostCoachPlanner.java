@@ -122,12 +122,8 @@ public final class GhostCoachPlanner {
             return createOrPersistNone("Place a few blocks to start coach.", currentTime);
         }
 
-        // Get player block position (the most recently placed real block)
-        BlockPos playerPos = new BlockPos(
-            (int) Math.floor(player.posX),
-            (int) Math.floor(player.posY),
-            (int) Math.floor(player.posZ)
-        );
+        // Use lastPlacedPos as the anchor for ghost positions (the most recently placed real block)
+        BlockPos playerPos = lastPlacedPos;
 
         // Detect pattern based on state and features
         CoachPattern detectedPattern = detectPattern(state, features, snapshot);
