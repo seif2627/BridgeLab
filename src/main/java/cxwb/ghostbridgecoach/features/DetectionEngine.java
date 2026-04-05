@@ -591,28 +591,8 @@ public class DetectionEngine {
         smoothedSpeedBridgeScore = lerp(smoothedSpeedBridgeScore, rawScores.speedBridgeScore, CONFIDENCE_LERP);
         smoothedOneStackScore = lerp(smoothedOneStackScore, rawScores.oneStackScore, CONFIDENCE_LERP);
 
-        // HARD EARLY COMMIT for pure vertical stacking
-        if (features != null
-            && features.verticalDelta >= 0.9D
-            && features.horizontalDistance <= 1.2D
-            && snapshot.sampleCount >= 3) {
-            PlacementMode mode = PlacementMode.ONE_STACK;
-            String reason = "One Stack: pure vertical stacking pattern detected, committing immediately.";
-            return new PlacementAnalysis(mode, PlacementClassification.ONE_STACK, reason, 
-                smoothedOneStackScore, smoothedSpeedBridgeScore, smoothedOneStackScore);
-        }
-
-        // HARD EARLY COMMIT for diagonal one-stack staircase
-        if (features != null
-            && features.verticalDelta > 0.7D
-            && Math.abs(features.dx) == 1
-            && Math.abs(features.dz) == 1
-            && snapshot.sampleCount >= 3) {
-            PlacementMode mode = PlacementMode.ONE_STACK;
-            String reason = "One Stack: diagonal staircase pattern detected, committing immediately.";
-            return new PlacementAnalysis(mode, PlacementClassification.ONE_STACK, reason, 
-                smoothedOneStackScore, smoothedSpeedBridgeScore, smoothedOneStackScore);
-        }
+        // REMOVED: Hard early commits that bypass normal rhythm scoring
+        // Let the normal rhythm-based detection logic handle all cases consistently
 
         ModeScores stableScores = new ModeScores(smoothedSpeedBridgeScore, smoothedOneStackScore);
         ModeScores idleEntryScores = computeRhythmIdleEntryScores(snapshot, rawScores, stableScores);
