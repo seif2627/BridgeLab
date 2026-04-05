@@ -1,0 +1,14 @@
+[
+    {
+        "modid": "ghostbridgecoach",
+        "name": "Ghost Bridge Coach",
+        "description": "A simple client-side mod that detects and displays when you are bridging.",
+        "version": "${version}",
+        "mcversion": "${mcversion}",
+        "authorList": ["cxwb"],
+        "url": "",
+        "credits": "Created by cxwb",
+        "logoFile": "assets/ghostbridgecoach/textures/gui/gbc_logo.png",
+        "screenshots": []
+    }
+]
