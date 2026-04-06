@@ -162,11 +162,20 @@ public class ModEventHandler {
         }
 
         if (mc.currentScreen == null && keybinds != null) {
+            boolean handled = false;
             ModConfig.GuidedPreset preset;
             while ((preset = keybinds.consumeTriggeredPreset()) != null) {
                 showKeybindStatus(engine.applyGuidedPreset(preset));
+                handled = true;
             }
-            return;
+            ModConfig.CoreActionKeybind action;
+            while ((action = keybinds.consumeTriggeredAction()) != null) {
+                triggerCoreAction(action);
+                handled = true;
+            }
+            if (handled) {
+                return;
+            }
         }
     }
 
@@ -207,6 +216,27 @@ public class ModEventHandler {
         if (mc.ingameGUI != null) {
             mc.ingameGUI.setRecordPlaying(statusText, false);
         }
+    }
+
+    private void triggerCoreAction(ModConfig.CoreActionKeybind action) {
+        if (action == null) {
+            return;
+        }
+        PracticeHelper.Result result;
+        switch (action) {
+            case MARK_START:
+                result = practiceHelper.markStartPoint();
+                break;
+            case RESET_DRILL:
+                result = practiceHelper.resetGuidedDrill();
+                break;
+            case RETURN_TO_START:
+                result = practiceHelper.resetToMarkedStart();
+                break;
+            default:
+                return;
+        }
+        practiceHelper.showResult(result);
     }
 
     private void renderDevOverlay() {

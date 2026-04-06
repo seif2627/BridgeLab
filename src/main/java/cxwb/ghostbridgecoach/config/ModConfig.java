@@ -241,6 +241,28 @@ public class ModConfig {
         }
     }
 
+    public enum CoreActionKeybind {
+        MARK_START("mark_start", "Mark Start"),
+        RESET_DRILL("reset_drill", "Reset Drill"),
+        RETURN_TO_START("return_to_start", "Return to Start");
+
+        private final String id;
+        private final String displayName;
+
+        CoreActionKeybind(String id, String displayName) {
+            this.id = id;
+            this.displayName = displayName;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+    }
+
     private final File configDirectory;
     private final File configFile;
     private final File worldStartDirectory;
@@ -296,6 +318,7 @@ public class ModConfig {
     private boolean openPanelKeyCustomized = false;
     private final int[] guidedPresetKeyCodes = new int[GuidedPreset.values().length];
     private final GuidedDiagonalFace[] guidedPresetFaces = new GuidedDiagonalFace[GuidedPreset.values().length];
+    private final int[] coreActionKeyCodes = new int[CoreActionKeybind.values().length];
 
     public ModConfig(File rootConfigDir) {
         this.configDirectory = new File(rootConfigDir, "ghostbridgecoach");
@@ -358,6 +381,9 @@ public class ModConfig {
         for (int index = 0; index < guidedPresetKeyCodes.length; index++) {
             guidedPresetKeyCodes[index] = Keyboard.KEY_NONE;
             guidedPresetFaces[index] = GuidedDiagonalFace.FACE_A;
+        }
+        for (int index = 0; index < coreActionKeyCodes.length; index++) {
+            coreActionKeyCodes[index] = Keyboard.KEY_NONE;
         }
     }
 
@@ -448,6 +474,10 @@ public class ModConfig {
             guidedPresetFaces[preset.ordinal()] = GuidedDiagonalFace.fromString(
                 properties.getProperty("guidedPresetFace." + preset.getId()), GuidedDiagonalFace.FACE_A);
         }
+        for (CoreActionKeybind action : CoreActionKeybind.values()) {
+            coreActionKeyCodes[action.ordinal()] = normalizeKeyCode(
+                getInt(properties, "coreActionKey." + action.getId(), Keyboard.KEY_NONE));
+        }
         clearActiveWorldStartPoint();
         if (persistedHudEnabled || persistedDevOverlayEnabled || persistedDevRecordingEnabled || hasLegacyGlobalStartKeys) {
             hideRuntimeOverlays();
@@ -512,6 +542,10 @@ public class ModConfig {
                 Integer.toString(guidedPresetKeyCodes[preset.ordinal()]));
             properties.setProperty("guidedPresetFace." + preset.getId(),
                 getGuidedPresetFace(preset).getId());
+        }
+        for (CoreActionKeybind action : CoreActionKeybind.values()) {
+            properties.setProperty("coreActionKey." + action.getId(),
+                Integer.toString(coreActionKeyCodes[action.ordinal()]));
         }
 
         FileOutputStream output = null;
@@ -636,6 +670,21 @@ public class ModConfig {
             return;
         }
         guidedPresetKeyCodes[preset.ordinal()] = normalizeKeyCode(keyCode);
+        save();
+    }
+
+    public int getCoreActionKeyCode(CoreActionKeybind action) {
+        if (action == null) {
+            return Keyboard.KEY_NONE;
+        }
+        return coreActionKeyCodes[action.ordinal()];
+    }
+
+    public void setCoreActionKeyCode(CoreActionKeybind action, int keyCode) {
+        if (action == null) {
+            return;
+        }
+        coreActionKeyCodes[action.ordinal()] = normalizeKeyCode(keyCode);
         save();
     }
 
