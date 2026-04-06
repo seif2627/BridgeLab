@@ -62,11 +62,11 @@ public final class DevRecorder {
     private Thread writerThread;
     private long droppedLines;
 
-    public DevRecorder(ModConfig config, DetectionEngine engine) {
+    public DevRecorder(ModConfig config, DetectionEngine engine, File dataDirectory) {
         this.mc = Minecraft.getMinecraft();
         this.config = config;
         this.engine = engine;
-        this.devLogDirectory = new File(new File(new File(mc.mcDataDir, "config"), "ghostbridgecoach"), "devlogs");
+        this.devLogDirectory = new File(dataDirectory, "devlogs");
         this.queue = new ArrayBlockingQueue<String>(QUEUE_CAPACITY);
         this.lineBuffer = new StringBuilder(2048);
         this.lastStatusText = "Idle";

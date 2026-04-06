@@ -6,6 +6,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Properties;
 
+import org.lwjgl.input.Keyboard;
+
 import cxwb.ghostbridgecoach.client.ui.Theme;
 import cxwb.ghostbridgecoach.client.ui.UiTheme;
 import cxwb.ghostbridgecoach.features.GroundTruthLabel;
@@ -145,6 +147,96 @@ public class ModConfig {
         }
     }
 
+    public enum GuidedDiagonalFace {
+        FACE_A("face_a", "Face A"),
+        FACE_B("face_b", "Face B");
+
+        private final String id;
+        private final String displayName;
+
+        GuidedDiagonalFace(String id, String displayName) {
+            this.id = id;
+            this.displayName = displayName;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public static GuidedDiagonalFace fromString(String value, GuidedDiagonalFace fallback) {
+            if (value != null) {
+                for (GuidedDiagonalFace face : values()) {
+                    if (face.id.equalsIgnoreCase(value) || face.name().equalsIgnoreCase(value)) {
+                        return face;
+                    }
+                }
+            }
+            return fallback == null ? FACE_A : fallback;
+        }
+    }
+
+    public enum GuidedPreset {
+        STRAIGHT_NORMAL("straight_normal", "Straight Normal",
+            GuidedSpeedVariantGroup.STRAIGHT, GuidedSpeedMutation.NORMAL, -1),
+        STRAIGHT_JUMP_0("straight_jump_0", "Straight Jump 0",
+            GuidedSpeedVariantGroup.STRAIGHT, GuidedSpeedMutation.JUMP, 0),
+        STRAIGHT_JUMP_1("straight_jump_1", "Straight Jump 1",
+            GuidedSpeedVariantGroup.STRAIGHT, GuidedSpeedMutation.JUMP, 1),
+        STRAIGHT_JUMP_2("straight_jump_2", "Straight Jump 2",
+            GuidedSpeedVariantGroup.STRAIGHT, GuidedSpeedMutation.JUMP, 2),
+        STRAIGHT_JUMP_3("straight_jump_3", "Straight Jump 3",
+            GuidedSpeedVariantGroup.STRAIGHT, GuidedSpeedMutation.JUMP, 3),
+        DIAGONAL_NORMAL("diagonal_normal", "Diagonal Normal",
+            GuidedSpeedVariantGroup.DIAGONAL, GuidedSpeedMutation.NORMAL, -1),
+        DIAGONAL_JUMP_0("diagonal_jump_0", "Diagonal Jump 0",
+            GuidedSpeedVariantGroup.DIAGONAL, GuidedSpeedMutation.JUMP, 0),
+        DIAGONAL_JUMP_1("diagonal_jump_1", "Diagonal Jump 1",
+            GuidedSpeedVariantGroup.DIAGONAL, GuidedSpeedMutation.JUMP, 1),
+        DIAGONAL_JUMP_2("diagonal_jump_2", "Diagonal Jump 2",
+            GuidedSpeedVariantGroup.DIAGONAL, GuidedSpeedMutation.JUMP, 2),
+        DIAGONAL_JUMP_3("diagonal_jump_3", "Diagonal Jump 3",
+            GuidedSpeedVariantGroup.DIAGONAL, GuidedSpeedMutation.JUMP, 3);
+
+        private final String id;
+        private final String displayName;
+        private final GuidedSpeedVariantGroup variantGroup;
+        private final GuidedSpeedMutation mutation;
+        private final int blocksBeforeJump;
+
+        GuidedPreset(String id, String displayName, GuidedSpeedVariantGroup variantGroup,
+                     GuidedSpeedMutation mutation, int blocksBeforeJump) {
+            this.id = id;
+            this.displayName = displayName;
+            this.variantGroup = variantGroup;
+            this.mutation = mutation;
+            this.blocksBeforeJump = blocksBeforeJump;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public GuidedSpeedVariantGroup getVariantGroup() {
+            return variantGroup;
+        }
+
+        public GuidedSpeedMutation getMutation() {
+            return mutation;
+        }
+
+        public int getBlocksBeforeJump() {
+            return blocksBeforeJump;
+        }
+    }
+
     private final File configDirectory;
     private final File configFile;
     private final File worldStartDirectory;
@@ -191,6 +283,10 @@ public class ModConfig {
     private double markedStartZ = 0.0D;
     private float markedStartYaw = 0.0F;
     private float markedStartPitch = 0.0F;
+    private GuidedDiagonalFace guidedDiagonalFace = GuidedDiagonalFace.FACE_A;
+    private int openPanelKeyCode = Keyboard.KEY_EQUALS;
+    private boolean openPanelKeyCustomized = false;
+    private final int[] guidedPresetKeyCodes = new int[GuidedPreset.values().length];
 
     public ModConfig(File rootConfigDir) {
         this.configDirectory = new File(rootConfigDir, "ghostbridgecoach");
@@ -243,6 +339,12 @@ public class ModConfig {
         markedStartZ = 0.0D;
         markedStartYaw = 0.0F;
         markedStartPitch = 0.0F;
+        guidedDiagonalFace = GuidedDiagonalFace.FACE_A;
+        openPanelKeyCode = Keyboard.KEY_EQUALS;
+        openPanelKeyCustomized = false;
+        for (int index = 0; index < guidedPresetKeyCodes.length; index++) {
+            guidedPresetKeyCodes[index] = Keyboard.KEY_NONE;
+        }
     }
 
     private void load() {
@@ -318,6 +420,14 @@ public class ModConfig {
             tabScrollOffsets[index] = Math.max(0, getInt(properties, "tabScroll." + index, 0));
         }
         reviewSegmentSeconds = clampReviewSegmentSeconds(getInt(properties, "reviewSegmentSeconds", 3));
+        guidedDiagonalFace = GuidedDiagonalFace.fromString(properties.getProperty("guidedDiagonalFace"),
+            GuidedDiagonalFace.FACE_A);
+        openPanelKeyCode = normalizeKeyCode(getInt(properties, "openPanelKeyCode", Keyboard.KEY_EQUALS));
+        openPanelKeyCustomized = getBoolean(properties, "openPanelKeyCustomized", false);
+        for (GuidedPreset preset : GuidedPreset.values()) {
+            guidedPresetKeyCodes[preset.ordinal()] = normalizeKeyCode(
+                getInt(properties, "guidedPresetKey." + preset.getId(), Keyboard.KEY_NONE));
+        }
         clearActiveWorldStartPoint();
         if (persistedHudEnabled || persistedDevOverlayEnabled || persistedDevRecordingEnabled || hasLegacyGlobalStartKeys) {
             hideRuntimeOverlays();
@@ -370,6 +480,13 @@ public class ModConfig {
             properties.setProperty("tabScroll." + index, Integer.toString(Math.max(0, tabScrollOffsets[index])));
         }
         properties.setProperty("reviewSegmentSeconds", Integer.toString(reviewSegmentSeconds));
+        properties.setProperty("guidedDiagonalFace", guidedDiagonalFace.getId());
+        properties.setProperty("openPanelKeyCode", Integer.toString(openPanelKeyCode));
+        properties.setProperty("openPanelKeyCustomized", Boolean.toString(openPanelKeyCustomized));
+        for (GuidedPreset preset : GuidedPreset.values()) {
+            properties.setProperty("guidedPresetKey." + preset.getId(),
+                Integer.toString(guidedPresetKeyCodes[preset.ordinal()]));
+        }
 
         FileOutputStream output = null;
         try {
@@ -432,6 +549,21 @@ public class ModConfig {
         save();
     }
 
+    public GuidedDiagonalFace getGuidedDiagonalFace() {
+        return guidedDiagonalFace;
+    }
+
+    public void setGuidedDiagonalFace(GuidedDiagonalFace guidedDiagonalFace) {
+        this.guidedDiagonalFace = guidedDiagonalFace == null ? GuidedDiagonalFace.FACE_A : guidedDiagonalFace;
+        save();
+    }
+
+    public void toggleGuidedDiagonalFace() {
+        setGuidedDiagonalFace(guidedDiagonalFace == GuidedDiagonalFace.FACE_A
+            ? GuidedDiagonalFace.FACE_B
+            : GuidedDiagonalFace.FACE_A);
+    }
+
     public String getGuidedTrainingDisplayName() {
         String displayName = guidedTrainingFamily.getDisplayName()
             + " "
@@ -446,6 +578,49 @@ public class ModConfig {
 
     public File getConfigDirectory() {
         return configDirectory;
+    }
+
+    public int getOpenPanelKeyCode() {
+        return openPanelKeyCode;
+    }
+
+    public boolean isOpenPanelKeyCustomized() {
+        return openPanelKeyCustomized;
+    }
+
+    public void setOpenPanelKeyBinding(int keyCode, boolean customized) {
+        this.openPanelKeyCode = normalizeKeyCode(keyCode);
+        this.openPanelKeyCustomized = customized;
+        save();
+    }
+
+    public int getGuidedPresetKeyCode(GuidedPreset preset) {
+        if (preset == null) {
+            return Keyboard.KEY_NONE;
+        }
+        return guidedPresetKeyCodes[preset.ordinal()];
+    }
+
+    public void setGuidedPresetKeyCode(GuidedPreset preset, int keyCode) {
+        if (preset == null) {
+            return;
+        }
+        guidedPresetKeyCodes[preset.ordinal()] = normalizeKeyCode(keyCode);
+        save();
+    }
+
+    public void applyGuidedPreset(GuidedPreset preset) {
+        if (preset == null) {
+            return;
+        }
+        coachingMode = CoachingMode.GUIDED;
+        guidedTrainingFamily = GuidedTrainingFamily.SPEED;
+        guidedSpeedVariantGroup = preset.getVariantGroup();
+        guidedSpeedMutation = preset.getMutation();
+        if (preset.getBlocksBeforeJump() >= 0) {
+            guidedBlocksBeforeJump = clampGuidedBlocksBeforeJump(preset.getBlocksBeforeJump());
+        }
+        save();
     }
 
     public boolean isHudEnabled() {
@@ -789,6 +964,10 @@ public class ModConfig {
 
     private int clampGuidedBlocksBeforeJump(int value) {
         return Math.max(0, Math.min(3, value));
+    }
+
+    private int normalizeKeyCode(int value) {
+        return Math.max(Keyboard.KEY_NONE, value);
     }
 
     private int clampPanelHeight(int height) {

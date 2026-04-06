@@ -94,8 +94,8 @@ public class SessionRecorder {
     private long cachedCurrentSeriesBucket;
     private int cachedCurrentSeriesSegmentSeconds;
 
-    public SessionRecorder(File rootConfigDir) {
-        this.sessionsDirectory = new File(new File(rootConfigDir, "ghostbridgecoach"), "sessions");
+    public SessionRecorder(File dataDirectory) {
+        this.sessionsDirectory = new File(dataDirectory, "sessions");
         this.intervals = new ArrayList<Long>();
         this.placements = new ArrayList<SessionPlacement>();
         this.savedSessions = new ArrayList<SavedSession>();

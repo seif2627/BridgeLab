@@ -1,11 +1,14 @@
 package cxwb.ghostbridgecoach;
 
+import java.io.File;
+
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventHandler;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 
+import cxwb.ghostbridgecoach.client.GhostCoachKeybinds;
 import cxwb.ghostbridgecoach.config.ModConfig;
 import cxwb.ghostbridgecoach.events.ModEventHandler;
 import cxwb.ghostbridgecoach.features.DevRecorder;
@@ -36,6 +39,7 @@ public class GhostBridgeCoach {
     private DetectionEngine engine;
     private SessionRecorder recorder;
     private DevRecorder devRecorder;
+    private GhostCoachKeybinds keybinds;
     private ModEventHandler eventHandler;
 
     /**
@@ -80,6 +84,10 @@ public class GhostBridgeCoach {
         return eventHandler;
     }
 
+    public GhostCoachKeybinds getKeybinds() {
+        return keybinds;
+    }
+
     /**
      * Pre-initialization.
      */
@@ -87,9 +95,14 @@ public class GhostBridgeCoach {
     public void preInit(FMLPreInitializationEvent event) {
         instance = this;
         config = new ModConfig(event.getModConfigurationDirectory());
+        File runtimeRoot = event.getModConfigurationDirectory().getParentFile();
+        File dataDirectory = runtimeRoot == null
+            ? new File(GhostBridgeCoach.MODID)
+            : new File(runtimeRoot, GhostBridgeCoach.MODID);
         engine = new DetectionEngine(config);
-        recorder = new SessionRecorder(event.getModConfigurationDirectory());
-        devRecorder = new DevRecorder(config, engine);
+        recorder = new SessionRecorder(dataDirectory);
+        devRecorder = new DevRecorder(config, engine, dataDirectory);
+        keybinds = new GhostCoachKeybinds(config);
     }
 
     /**
@@ -97,7 +110,8 @@ public class GhostBridgeCoach {
      */
     @EventHandler
     public void init(FMLInitializationEvent event) {
-        eventHandler = new ModEventHandler(engine, recorder, devRecorder, config);
+        keybinds.registerAll();
+        eventHandler = new ModEventHandler(engine, recorder, devRecorder, config, keybinds);
         MinecraftForge.EVENT_BUS.register(eventHandler);
     }
 }

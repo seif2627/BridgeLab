@@ -3,8 +3,8 @@ package cxwb.ghostbridgecoach.events;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
+import cxwb.ghostbridgecoach.client.GhostCoachKeybinds;
 import cxwb.ghostbridgecoach.client.LiveHudRenderer;
 import cxwb.ghostbridgecoach.client.PanelGui;
 import cxwb.ghostbridgecoach.client.ui.UiTheme;
@@ -36,18 +36,22 @@ public class ModEventHandler {
     private final SessionRecorder recorder;
     private final DevRecorder devRecorder;
     private final ModConfig config;
+    private final GhostCoachKeybinds keybinds;
     private final LiveHudRenderer hudRenderer;
     private final PracticeHelper practiceHelper;
 
     private long tickCounter;
     private boolean previousUseItemDown;
     private String lastWorldKey = "";
-    public ModEventHandler(DetectionEngine engine, SessionRecorder recorder, DevRecorder devRecorder, ModConfig config) {
+
+    public ModEventHandler(DetectionEngine engine, SessionRecorder recorder, DevRecorder devRecorder,
+                           ModConfig config, GhostCoachKeybinds keybinds) {
         this.mc = Minecraft.getMinecraft();
         this.engine = engine;
         this.recorder = recorder;
         this.devRecorder = devRecorder;
         this.config = config;
+        this.keybinds = keybinds;
         this.config.hideRuntimeOverlays();
         this.hudRenderer = new LiveHudRenderer(engine, config);
         this.practiceHelper = new PracticeHelper(config, engine);
@@ -139,14 +143,21 @@ public class ModEventHandler {
         int key = Keyboard.getEventKey();
         boolean state = Keyboard.getEventKeyState();
 
-        if (key == Keyboard.KEY_RSHIFT) {
-            if (state) {
-                togglePanel();
-            }
+        if (state && keybinds != null && keybinds.consumeOpenPanelPress()) {
+            togglePanel();
             return;
         }
 
         if (!state) {
+            return;
+        }
+
+        if (mc.currentScreen == null && keybinds != null) {
+            ModConfig.GuidedPreset preset;
+            while ((preset = keybinds.consumeTriggeredPreset()) != null) {
+                config.applyGuidedPreset(preset);
+                showKeybindStatus("Guided preset: " + preset.getDisplayName());
+            }
             return;
         }
     }
@@ -174,10 +185,19 @@ public class ModEventHandler {
             return;
         } else if (mc.currentScreen == null) {
             config.dismissFirstRunHint();
-            mc.displayGuiScreen(new PanelGui(engine, recorder, devRecorder, config));
+            mc.displayGuiScreen(new PanelGui(engine, recorder, devRecorder, config, keybinds));
             if (config.isDebugLoggingEnabled()) {
                 LOGGER.info("GhostBridgeCoach panel toggled: opened");
             }
+        }
+    }
+
+    private void showKeybindStatus(String statusText) {
+        if (statusText == null || statusText.isEmpty()) {
+            return;
+        }
+        if (mc.ingameGUI != null) {
+            mc.ingameGUI.setRecordPlaying(statusText, false);
         }
     }
 

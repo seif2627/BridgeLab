@@ -8,6 +8,7 @@ import cxwb.ghostbridgecoach.features.DetectionEngine.BridgingState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
+import org.lwjgl.input.Keyboard;
 
 import java.util.List;
 
@@ -117,7 +118,7 @@ public class LiveHudRenderer {
         }
 
         UiTheme theme = UiTheme.resolve(config.getTheme());
-        String text = "Ghost Bridge Coach - Press Right Shift";
+        String text = "Ghost Bridge Coach - Press " + describeKey(config.getOpenPanelKeyCode());
         int hintWidth = mc.fontRendererObj.getStringWidth(text) + 14;
 
         GlStateManager.pushMatrix();
@@ -127,6 +128,23 @@ public class LiveHudRenderer {
         UiDraw.drawRectOutline(1, 1, hintWidth - 2, 16, 1, theme.hintBorder);
         mc.fontRendererObj.drawString(text, 7, 6, theme.text);
         GlStateManager.popMatrix();
+    }
+
+    private String describeKey(int keyCode) {
+        if (keyCode == Keyboard.KEY_NONE) {
+            return "Unbound";
+        }
+        String keyName = Keyboard.getKeyName(keyCode);
+        if (keyName == null || keyName.trim().isEmpty()) {
+            return "Key " + keyCode;
+        }
+        if ("EQUALS".equalsIgnoreCase(keyName)) {
+            return "=";
+        }
+        if ("ESCAPE".equalsIgnoreCase(keyName)) {
+            return "Esc";
+        }
+        return keyName;
     }
 
     private int getStateColor(UiTheme theme, BridgingState state) {

@@ -76,11 +76,27 @@ public class PanelGui extends GuiScreen {
     private static final int CHART_TILE_SIZE = 4;
     private static final int TIMELINE_MIN_WINDOW_BUCKETS = 14;
     private static final int TIMELINE_MAX_WINDOW_BUCKETS = 28;
+    private static final int KEYBIND_COLUMNS = 2;
+    private static final int KEYBIND_BUTTON_HEIGHT = 20;
+    private static final int KEYBIND_BUTTON_GAP = 6;
+    private static final ModConfig.GuidedPreset[] KEYBIND_PRESET_LAYOUT = {
+        ModConfig.GuidedPreset.STRAIGHT_NORMAL,
+        ModConfig.GuidedPreset.STRAIGHT_JUMP_0,
+        ModConfig.GuidedPreset.STRAIGHT_JUMP_1,
+        ModConfig.GuidedPreset.STRAIGHT_JUMP_2,
+        ModConfig.GuidedPreset.STRAIGHT_JUMP_3,
+        ModConfig.GuidedPreset.DIAGONAL_NORMAL,
+        ModConfig.GuidedPreset.DIAGONAL_JUMP_0,
+        ModConfig.GuidedPreset.DIAGONAL_JUMP_1,
+        ModConfig.GuidedPreset.DIAGONAL_JUMP_2,
+        ModConfig.GuidedPreset.DIAGONAL_JUMP_3
+    };
 
     private final DetectionEngine engine;
     private final SessionRecorder recorder;
     private final DevRecorder devRecorder;
     private final ModConfig config;
+    private final GhostCoachKeybinds keybinds;
     private final PracticeHelper practiceHelper;
     private final BlurController blurController;
 
@@ -112,6 +128,8 @@ public class PanelGui extends GuiScreen {
     private int reviewSelectionStartBucket = -1;
     private int reviewSelectionEndBucket = -1;
     private int reviewTimelineOffset;
+    private boolean capturingOpenPanelKeybind;
+    private ModConfig.GuidedPreset capturingPresetKeybind;
 
     private ModalType activeModal = ModalType.NONE;
     private String modalSessionId = "";
@@ -233,11 +251,13 @@ public class PanelGui extends GuiScreen {
         }
     }
 
-    public PanelGui(DetectionEngine engine, SessionRecorder recorder, DevRecorder devRecorder, ModConfig config) {
+    public PanelGui(DetectionEngine engine, SessionRecorder recorder, DevRecorder devRecorder,
+                    ModConfig config, GhostCoachKeybinds keybinds) {
         this.engine = engine;
         this.recorder = recorder;
         this.devRecorder = devRecorder;
         this.config = config;
+        this.keybinds = keybinds;
         this.practiceHelper = new PracticeHelper(config, engine);
         this.blurController = new BlurController();
     }
@@ -251,6 +271,7 @@ public class PanelGui extends GuiScreen {
         restoreTabScrollFromConfig();
         ensurePanelPosition();
         closeModal();
+        clearKeybindCapture();
         reconcileReviewSelections();
         clampPanelToScreen();
     }
@@ -266,6 +287,7 @@ public class PanelGui extends GuiScreen {
         blurController.disable();
         dragMode = DragMode.NONE;
         closeModal();
+        clearKeybindCapture();
         syncTabScrollToConfig();
         config.save();
     }
@@ -565,28 +587,33 @@ public class PanelGui extends GuiScreen {
         drawTrainingModeCard(theme, x, cursorY, width, mouseX, mouseY);
         cursorY += getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
 
+        drawKeybindsCard(theme, x, cursorY, width, mouseX, mouseY);
+        cursorY += getKeybindsCardHeight(width) + UiTheme.SECTION_GAP;
+
         int toolButtonWidth = getPracticeToolButtonWidth(width);
+        boolean singleplayerPracticeAvailable = isSingleplayerPracticeAvailable();
         drawCard(theme, x, cursorY, width, 146, "Quick World Tools");
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY,
+            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
-        drawWrappedText("Singleplayer only. Mark Start updates respawn and clears tracked drill blocks. Reset Drill clears the current guided practice lane and sends you back to start.",
-            x + 14, cursorY + 108, width - 28, theme.muted);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY,
+            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
+        drawWrappedText(getPracticeToolsNoteText(), x + 14, cursorY + 108, width - 28, theme.muted);
         cursorY += 146 + UiTheme.SECTION_GAP;
 
         String hint = engine.getHintText();
@@ -715,28 +742,33 @@ public class PanelGui extends GuiScreen {
             x + 14, cursorY + 74, width - 28, theme.muted);
         cursorY += settingsCardHeight + UiTheme.SECTION_GAP;
 
+        drawKeybindsCard(theme, x, cursorY, width, mouseX, mouseY);
+        cursorY += getKeybindsCardHeight(width) + UiTheme.SECTION_GAP;
+
         int toolButtonWidth = getPracticeToolButtonWidth(width);
+        boolean singleplayerPracticeAvailable = isSingleplayerPracticeAvailable();
         drawCard(theme, x, cursorY, width, 146, "Practice Setup");
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY,
+            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
-        drawWrappedText("Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear. Reset Drill clears tracked practice blocks tied to this anchor.",
-            x + 14, cursorY + 108, width - 28, theme.muted);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY,
+            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
+        drawWrappedText(getPlayerPracticeSetupNoteText(), x + 14, cursorY + 108, width - 28, theme.muted);
         cursorY += 146 + UiTheme.SECTION_GAP;
 
         int sessionIntroHeight = Math.max(74, 34 + getWrappedHeight(
@@ -755,6 +787,20 @@ public class PanelGui extends GuiScreen {
         int noteY = config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 186 : 96;
         return Math.max(config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 222 : 132,
             noteY + getWrappedHeight(note, width - 28) + 14);
+    }
+
+    private String getGuidedStartDisplayText() {
+        if (config.hasMarkedStartPoint()) {
+            return "Set";
+        }
+        return mc != null && !mc.isSingleplayer() ? "Live Optional" : "Missing";
+    }
+
+    private int getGuidedStartDisplayColor(UiTheme theme) {
+        if (config.hasMarkedStartPoint()) {
+            return theme.success;
+        }
+        return mc != null && !mc.isSingleplayer() ? theme.subtle : theme.warning;
     }
 
     private String getTrainingModeStatusText() {
@@ -788,13 +834,14 @@ public class PanelGui extends GuiScreen {
             mouseX, mouseY, true);
         drawToggle(theme, x + 14, cueY, innerWidth, "Cue Sound", config.isCueSoundEnabled(), mouseX, mouseY);
         drawStatPair(theme, x + 14, startY, innerWidth, "Start Point",
-            config.hasMarkedStartPoint() ? "Set" : "Missing",
-            config.hasMarkedStartPoint() ? theme.success : theme.warning);
+            getGuidedStartDisplayText(), getGuidedStartDisplayColor(theme));
 
         int noteY;
         if (config.getCoachingMode() == ModConfig.CoachingMode.GUIDED) {
             int optionWidth = (innerWidth - 4) / 2;
             boolean jumpSelectorEnabled = config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP;
+            boolean diagonalNormalSelected = config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
+                && config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.NORMAL;
             drawStatPair(theme, x + 14, y + 92, innerWidth, "Family",
                 config.getGuidedTrainingFamily().getDisplayName(), theme.text);
             drawButton(theme, x + 14, y + 112, optionWidth, 20, "Straight",
@@ -813,13 +860,19 @@ public class PanelGui extends GuiScreen {
                 config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP
                     ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
-            drawButton(theme, x + 14, y + 160, 20, 20, "-", ButtonStyle.SECONDARY,
-                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 0);
-            drawButton(theme, x + 38, y + 160, innerWidth - 48, 20,
-                "Blocks Before Jump: " + config.getGuidedBlocksBeforeJump(),
-                ButtonStyle.SECONDARY, mouseX, mouseY, false);
-            drawButton(theme, x + 14 + innerWidth - 20, y + 160, 20, 20, "+", ButtonStyle.SECONDARY,
-                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 3);
+            if (jumpSelectorEnabled) {
+                drawButton(theme, x + 14, y + 160, 20, 20, "-", ButtonStyle.SECONDARY,
+                    mouseX, mouseY, config.getGuidedBlocksBeforeJump() > 0);
+                drawButton(theme, x + 38, y + 160, innerWidth - 48, 20,
+                    "Blocks Before Jump: " + config.getGuidedBlocksBeforeJump(),
+                    ButtonStyle.SECONDARY, mouseX, mouseY, false);
+                drawButton(theme, x + 14 + innerWidth - 20, y + 160, 20, 20, "+", ButtonStyle.SECONDARY,
+                    mouseX, mouseY, config.getGuidedBlocksBeforeJump() < 3);
+            } else if (diagonalNormalSelected) {
+                drawButton(theme, x + 14, y + 160, innerWidth, 20,
+                    "Diagonal Face: " + config.getGuidedDiagonalFace().getDisplayName(),
+                    ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            }
             noteY = y + 186;
         } else {
             noteY = y + 96;
@@ -842,6 +895,24 @@ public class PanelGui extends GuiScreen {
 
     private int getPracticeToolButtonY(int row) {
         return PRACTICE_TOOL_BUTTON_TOP + row * (PRACTICE_TOOL_BUTTON_HEIGHT + PRACTICE_TOOL_BUTTON_GAP);
+    }
+
+    private boolean isSingleplayerPracticeAvailable() {
+        return mc != null && mc.isSingleplayer();
+    }
+
+    private String getPracticeToolsNoteText() {
+        if (isSingleplayerPracticeAvailable()) {
+            return "Singleplayer only. Mark Start updates respawn and clears tracked drill blocks. Reset Drill clears the current guided practice lane and sends you back to start.";
+        }
+        return "World helpers stay disabled on servers. Guided live lanes arm from the first clean bridge placement, so Mark Start is optional in multiplayer.";
+    }
+
+    private String getPlayerPracticeSetupNoteText() {
+        if (isSingleplayerPracticeAvailable()) {
+            return "Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear. Reset Drill clears tracked practice blocks tied to this anchor.";
+        }
+        return "Singleplayer helpers stay disabled on servers. Guided mode can still arm a live lane from the first clean bridge placement without Mark Start.";
     }
 
     private boolean handleTrainingModeCardClick(int mouseX, int mouseY, int cardY, int width) {
@@ -872,6 +943,8 @@ public class PanelGui extends GuiScreen {
 
         int optionWidth = (innerWidth - 4) / 2;
         boolean jumpSelectorEnabled = config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP;
+        boolean diagonalNormalSelected = config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
+            && config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.NORMAL;
         if (isInside(mouseX, mouseY, 14, cardY + 112, optionWidth, 20)) {
             config.setGuidedSpeedVariantGroup(ModConfig.GuidedSpeedVariantGroup.STRAIGHT);
             return true;
@@ -888,6 +961,10 @@ public class PanelGui extends GuiScreen {
             config.setGuidedSpeedMutation(ModConfig.GuidedSpeedMutation.JUMP);
             return true;
         }
+        if (diagonalNormalSelected && isInside(mouseX, mouseY, 14, cardY + 160, innerWidth, 20)) {
+            config.toggleGuidedDiagonalFace();
+            return true;
+        }
         if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 0
             && isInside(mouseX, mouseY, 14, cardY + 160, 20, 20)) {
             config.setGuidedBlocksBeforeJump(config.getGuidedBlocksBeforeJump() - 1);
@@ -899,6 +976,142 @@ public class PanelGui extends GuiScreen {
             return true;
         }
         return false;
+    }
+
+    private int getKeybindsCardHeight(int width) {
+        int gridRows = 1 + (KEYBIND_PRESET_LAYOUT.length + KEYBIND_COLUMNS - 1) / KEYBIND_COLUMNS;
+        String note = getKeybindsNoteText();
+        return Math.max(236, 48 + gridRows * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP)
+            + getWrappedHeight(note, width - 28) + 18);
+    }
+
+    private String getKeybindsNoteText() {
+        if (capturingOpenPanelKeybind) {
+            return "Press any key to set Open UI. Esc cancels and keeps the current key.";
+        }
+        if (capturingPresetKeybind != null) {
+            return "Press any key to set " + capturingPresetKeybind.getDisplayName()
+                + ". Esc cancels. Backspace or Delete clears this preset binding.";
+        }
+        if (!config.isOpenPanelKeyCustomized()) {
+            return "Default open key is = on first launch. Click Open UI below to change it. Preset keys are optional and can stay unbound.";
+        }
+        return "Preset keys are optional. Click any bind below to change it. Backspace or Delete clears a preset after capture starts.";
+    }
+
+    private void drawKeybindsCard(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
+        int height = getKeybindsCardHeight(width);
+        int innerWidth = width - 28;
+        int gridWidth = (innerWidth - KEYBIND_BUTTON_GAP) / KEYBIND_COLUMNS;
+        int rowY = y + 30;
+
+        drawCard(theme, x, y, width, height, "Keybinds");
+        drawButton(theme, x + 14, rowY, innerWidth, KEYBIND_BUTTON_HEIGHT,
+            buildOpenPanelKeybindLabel(), capturingOpenPanelKeybind ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+            mouseX, mouseY, true);
+        rowY += KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP;
+
+        for (int index = 0; index < KEYBIND_PRESET_LAYOUT.length; index++) {
+            ModConfig.GuidedPreset preset = KEYBIND_PRESET_LAYOUT[index];
+            int column = index % KEYBIND_COLUMNS;
+            int row = index / KEYBIND_COLUMNS;
+            int buttonX = x + 14 + column * (gridWidth + KEYBIND_BUTTON_GAP);
+            int buttonY = rowY + row * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
+            boolean capturing = preset == capturingPresetKeybind;
+            drawButton(theme, buttonX, buttonY, gridWidth, KEYBIND_BUTTON_HEIGHT,
+                buildPresetKeybindLabel(preset), capturing ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+                mouseX, mouseY, true);
+        }
+
+        int gridRows = (KEYBIND_PRESET_LAYOUT.length + KEYBIND_COLUMNS - 1) / KEYBIND_COLUMNS;
+        int noteY = rowY + gridRows * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP) + 4;
+        int noteColor = isCapturingKeybind() ? theme.text
+            : config.isOpenPanelKeyCustomized() ? theme.muted : theme.warning;
+        drawWrappedText(getKeybindsNoteText(), x + 14, noteY, width - 28, noteColor);
+    }
+
+    private String buildOpenPanelKeybindLabel() {
+        if (capturingOpenPanelKeybind) {
+            return "Open UI: Press a key...";
+        }
+        return "Open UI: " + (keybinds == null ? "=" : keybinds.getOpenPanelKeyName());
+    }
+
+    private String buildPresetKeybindLabel(ModConfig.GuidedPreset preset) {
+        if (preset == null) {
+            return "";
+        }
+        String keyName = keybinds == null ? "Unbound" : keybinds.getPresetKeyName(preset);
+        if (preset == capturingPresetKeybind) {
+            keyName = "Press a key...";
+        }
+        return preset.getDisplayName() + ": " + keyName;
+    }
+
+    private boolean handleKeybindsCardClick(int mouseX, int mouseY, int cardY, int width) {
+        int innerWidth = width - 28;
+        if (isInside(mouseX, mouseY, 14, cardY + 30, innerWidth, KEYBIND_BUTTON_HEIGHT)) {
+            beginOpenPanelKeyCapture();
+            return true;
+        }
+
+        int gridWidth = (innerWidth - KEYBIND_BUTTON_GAP) / KEYBIND_COLUMNS;
+        int rowY = cardY + 30 + KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP;
+        for (int index = 0; index < KEYBIND_PRESET_LAYOUT.length; index++) {
+            int column = index % KEYBIND_COLUMNS;
+            int row = index / KEYBIND_COLUMNS;
+            int buttonX = 14 + column * (gridWidth + KEYBIND_BUTTON_GAP);
+            int buttonY = rowY + row * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
+            if (isInside(mouseX, mouseY, buttonX, buttonY, gridWidth, KEYBIND_BUTTON_HEIGHT)) {
+                beginPresetKeyCapture(KEYBIND_PRESET_LAYOUT[index]);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isCapturingKeybind() {
+        return capturingOpenPanelKeybind || capturingPresetKeybind != null;
+    }
+
+    private void clearKeybindCapture() {
+        capturingOpenPanelKeybind = false;
+        capturingPresetKeybind = null;
+    }
+
+    private void beginOpenPanelKeyCapture() {
+        capturingOpenPanelKeybind = true;
+        capturingPresetKeybind = null;
+    }
+
+    private void beginPresetKeyCapture(ModConfig.GuidedPreset preset) {
+        capturingOpenPanelKeybind = false;
+        capturingPresetKeybind = preset;
+    }
+
+    private void handleKeybindCapture(int keyCode) {
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            clearKeybindCapture();
+            return;
+        }
+
+        if (capturingOpenPanelKeybind) {
+            if (keybinds != null) {
+                keybinds.setOpenPanelKeyBinding(keyCode, true);
+            }
+            clearKeybindCapture();
+            return;
+        }
+
+        if (capturingPresetKeybind != null) {
+            int nextCode = (keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE)
+                ? Keyboard.KEY_NONE
+                : keyCode;
+            if (keybinds != null) {
+                keybinds.setPresetKeyBinding(capturingPresetKeybind, nextCode);
+            }
+            clearKeybindCapture();
+        }
     }
 
     private int drawPlayerSessionTab(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
@@ -1329,6 +1542,11 @@ public class PanelGui extends GuiScreen {
             return;
         }
 
+        if (isCapturingKeybind()) {
+            handleKeybindCapture(keyCode);
+            return;
+        }
+
         if (keyCode == Keyboard.KEY_ESCAPE) {
             closePanel();
             return;
@@ -1345,7 +1563,8 @@ public class PanelGui extends GuiScreen {
         int displayY = getLiveDisplayCardY(width);
         int previewY = getLivePreviewCardY(width);
         int trainingY = previewY + getLivePreviewCardHeight(width) + UiTheme.SECTION_GAP;
-        int toolsY = trainingY + getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
+        int keybindsY = trainingY + getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
+        int toolsY = keybindsY + getKeybindsCardHeight(width) + UiTheme.SECTION_GAP;
         SliderGeometry contentScaleGeometry = getSliderGeometry(14, displayY + 180, width - 28);
         SliderGeometry hudScaleGeometry = getSliderGeometry(14, displayY + 202, width - 28);
 
@@ -1419,6 +1638,14 @@ public class PanelGui extends GuiScreen {
         if (handleTrainingModeCardClick(mouseX, mouseY, trainingY, width)) {
             return;
         }
+        if (handleKeybindsCardClick(mouseX, mouseY, keybindsY, width)) {
+            return;
+        }
+
+        boolean singleplayerPracticeAvailable = isSingleplayerPracticeAvailable();
+        if (!singleplayerPracticeAvailable) {
+            return;
+        }
 
         int toolButtonWidth = getPracticeToolButtonWidth(width);
         if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(0),
@@ -1465,7 +1692,8 @@ public class PanelGui extends GuiScreen {
             width - 28);
         int settingsY = trainingY + getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
         int settingsCardHeight = Math.max(112, 74 + settingsHintHeight);
-        int toolsY = settingsY + settingsCardHeight + UiTheme.SECTION_GAP;
+        int keybindsY = settingsY + settingsCardHeight + UiTheme.SECTION_GAP;
+        int toolsY = keybindsY + getKeybindsCardHeight(width) + UiTheme.SECTION_GAP;
 
         if (handleTrainingModeCardClick(mouseX, mouseY, trainingY, width)) {
             return;
@@ -1477,6 +1705,14 @@ public class PanelGui extends GuiScreen {
         if (isToggleHit(mouseX, mouseY, 14, settingsY + 50, width - 28)) {
             config.setDeveloperModeEnabled(!config.isDeveloperModeEnabled());
             ensureCurrentTabVisible();
+            return;
+        }
+        if (handleKeybindsCardClick(mouseX, mouseY, keybindsY, width)) {
+            return;
+        }
+
+        boolean singleplayerPracticeAvailable = isSingleplayerPracticeAvailable();
+        if (!singleplayerPracticeAvailable) {
             return;
         }
 
