@@ -251,6 +251,7 @@ public class ModConfig {
     private int devOverlayX = 10;
     private int devOverlayY = 78;
     private float hudScale = 1.0f;
+    private float devOverlayScale = 1.0f;
     private boolean showCps = true;
     private boolean showTiming = true;
 
@@ -266,6 +267,7 @@ public class ModConfig {
     private GuidedSpeedMutation guidedSpeedMutation = GuidedSpeedMutation.NORMAL;
     private int guidedBlocksBeforeJump = 2;
     private boolean cueSoundEnabled = true;
+    private boolean multiplayerSafeMode = true;
     private long targetIntervalMs = 250L;
     private double tolerancePercent = 0.20D;
     private boolean firstRunHint = true;
@@ -310,6 +312,7 @@ public class ModConfig {
         devOverlayX = 10;
         devOverlayY = 78;
         hudScale = 1.0f;
+        devOverlayScale = 1.0f;
         showCps = true;
         showTiming = true;
         panelX = 0;
@@ -323,6 +326,7 @@ public class ModConfig {
         guidedSpeedMutation = GuidedSpeedMutation.NORMAL;
         guidedBlocksBeforeJump = 2;
         cueSoundEnabled = true;
+        multiplayerSafeMode = true;
         targetIntervalMs = 250L;
         tolerancePercent = 0.20D;
         firstRunHint = true;
@@ -396,6 +400,7 @@ public class ModConfig {
         devOverlayX = getInt(properties, "devOverlayX", 10);
         devOverlayY = getInt(properties, "devOverlayY", 78);
         hudScale = clampScale(getFloat(properties, "hudScale", 1.0f));
+        devOverlayScale = clampScale(getFloat(properties, "devOverlayScale", 1.0f));
         showCps = getBoolean(properties, "showCps", true);
         showTiming = getBoolean(properties, "showTiming", true);
         panelX = getInt(properties, "panelX", 0);
@@ -404,8 +409,8 @@ public class ModConfig {
         panelHeight = clampPanelHeight(getInt(properties, "panelHeight", UiTheme.DEFAULT_PANEL_HEIGHT));
         contentScale = clampUiScale(getFloat(properties, "contentScale", getFloat(properties, "uiScale", 1.0f)));
         boolean legacyGuidedMode = getBoolean(properties, "guidedModeEnabled", false);
-        coachingMode = CoachingMode.fromString(properties.getProperty("coachingMode"),
-            legacyGuidedMode ? CoachingMode.GUIDED : CoachingMode.OFF);
+        coachingMode = sanitizeCoachingMode(CoachingMode.fromString(properties.getProperty("coachingMode"),
+            legacyGuidedMode ? CoachingMode.GUIDED : CoachingMode.OFF));
         guidedTrainingFamily = GuidedTrainingFamily.fromString(properties.getProperty("guidedTrainingFamily"),
             GuidedTrainingFamily.SPEED);
         guidedSpeedVariantGroup = GuidedSpeedVariantGroup.fromString(properties.getProperty("guidedSpeedVariantGroup"),
@@ -414,6 +419,7 @@ public class ModConfig {
             GuidedSpeedMutation.NORMAL);
         guidedBlocksBeforeJump = clampGuidedBlocksBeforeJump(getInt(properties, "guidedBlocksBeforeJump", 2));
         cueSoundEnabled = getBoolean(properties, "cueSoundEnabled", true);
+        multiplayerSafeMode = getBoolean(properties, "multiplayerSafeMode", true);
         targetIntervalMs = clampTarget(getLong(properties, "targetIntervalMs", 250L));
         tolerancePercent = clampTolerance(getDouble(properties, "tolerancePercent", 0.20D));
         firstRunHint = getBoolean(properties, "firstRunHint", true);
@@ -463,6 +469,7 @@ public class ModConfig {
         properties.setProperty("devOverlayX", Integer.toString(devOverlayX));
         properties.setProperty("devOverlayY", Integer.toString(devOverlayY));
         properties.setProperty("hudScale", Float.toString(hudScale));
+        properties.setProperty("devOverlayScale", Float.toString(devOverlayScale));
         properties.setProperty("showCps", Boolean.toString(showCps));
         properties.setProperty("showTiming", Boolean.toString(showTiming));
         properties.setProperty("panelX", Integer.toString(panelX));
@@ -471,13 +478,14 @@ public class ModConfig {
         properties.setProperty("panelHeight", Integer.toString(panelHeight));
         properties.setProperty("contentScale", Float.toString(contentScale));
         properties.setProperty("uiScale", Float.toString(contentScale));
-        properties.setProperty("coachingMode", coachingMode.getId());
-        properties.setProperty("guidedModeEnabled", Boolean.toString(coachingMode == CoachingMode.GUIDED));
+        properties.setProperty("coachingMode", sanitizeCoachingMode(coachingMode).getId());
+        properties.setProperty("guidedModeEnabled", Boolean.toString(sanitizeCoachingMode(coachingMode) == CoachingMode.GUIDED));
         properties.setProperty("guidedTrainingFamily", guidedTrainingFamily.getId());
         properties.setProperty("guidedSpeedVariantGroup", guidedSpeedVariantGroup.getId());
         properties.setProperty("guidedSpeedMutation", guidedSpeedMutation.getId());
         properties.setProperty("guidedBlocksBeforeJump", Integer.toString(guidedBlocksBeforeJump));
         properties.setProperty("cueSoundEnabled", Boolean.toString(cueSoundEnabled));
+        properties.setProperty("multiplayerSafeMode", Boolean.toString(multiplayerSafeMode));
         properties.setProperty("targetIntervalMs", Long.toString(targetIntervalMs));
         properties.setProperty("tolerancePercent", Double.toString(tolerancePercent));
         properties.setProperty("firstRunHint", Boolean.toString(firstRunHint));
@@ -522,11 +530,11 @@ public class ModConfig {
     }
 
     public CoachingMode getCoachingMode() {
-        return coachingMode;
+        return sanitizeCoachingMode(coachingMode);
     }
 
     public void setCoachingMode(CoachingMode coachingMode) {
-        this.coachingMode = coachingMode == null ? CoachingMode.OFF : coachingMode;
+        this.coachingMode = sanitizeCoachingMode(coachingMode);
         save();
     }
 
@@ -728,6 +736,14 @@ public class ModConfig {
         this.hudScale = clampScale(scale);
     }
 
+    public float getDevOverlayScale() {
+        return devOverlayScale;
+    }
+
+    public void setDevOverlayScale(float scale) {
+        this.devOverlayScale = clampScale(scale);
+    }
+
     public boolean showCps() {
         return showCps;
     }
@@ -808,6 +824,15 @@ public class ModConfig {
 
     public void setCueSoundEnabled(boolean enabled) {
         this.cueSoundEnabled = enabled;
+        save();
+    }
+
+    public boolean isMultiplayerSafeMode() {
+        return multiplayerSafeMode;
+    }
+
+    public void setMultiplayerSafeMode(boolean enabled) {
+        this.multiplayerSafeMode = enabled;
         save();
     }
 
@@ -1027,6 +1052,18 @@ public class ModConfig {
 
     private int clampPanelWidth(int width) {
         return Math.max(UiTheme.MIN_PANEL_WIDTH, width);
+    }
+
+    public boolean isAutoDetectAvailable() {
+        return false;
+    }
+
+    private CoachingMode sanitizeCoachingMode(CoachingMode mode) {
+        CoachingMode safeMode = mode == null ? CoachingMode.OFF : mode;
+        if (safeMode == CoachingMode.AUTO_DETECT && !isAutoDetectAvailable()) {
+            return CoachingMode.OFF;
+        }
+        return safeMode;
     }
 
     private int clampGuidedBlocksBeforeJump(int value) {

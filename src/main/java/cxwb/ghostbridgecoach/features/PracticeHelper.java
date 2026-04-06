@@ -7,6 +7,7 @@ import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.BlockPos;
 import net.minecraft.world.storage.ISaveHandler;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.world.WorldServer;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -262,15 +263,33 @@ public class PracticeHelper {
             return 0;
         }
 
+        int clearedBlocks = 0;
+        WorldServer worldServer = mc.theWorld == null ? null : server.worldServerForDimension(mc.theWorld.provider.getDimensionId());
+        if (worldServer != null) {
+            for (BlockPos blockPos : trackedBlocks) {
+                if (blockPos == null) {
+                    continue;
+                }
+                if (!worldServer.isAirBlock(blockPos)) {
+                    worldServer.setBlockToAir(blockPos);
+                    worldServer.markBlockForUpdate(blockPos);
+                }
+                clearedBlocks++;
+            }
+            engine.clearTrackedGuidedPracticeBlocks();
+            return clearedBlocks;
+        }
+
         ICommandManager commandManager = server.getCommandManager();
         for (BlockPos blockPos : trackedBlocks) {
             execute(commandManager, server, String.format(Locale.US, "setblock %d %d %d air 0 replace",
                 Integer.valueOf(blockPos.getX()),
                 Integer.valueOf(blockPos.getY()),
                 Integer.valueOf(blockPos.getZ())));
+            clearedBlocks++;
         }
         engine.clearTrackedGuidedPracticeBlocks();
-        return trackedBlocks.size();
+        return clearedBlocks;
     }
 
     private void updateSpawnToMarkedStart() {

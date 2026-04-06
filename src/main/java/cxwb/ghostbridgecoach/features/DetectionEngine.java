@@ -1871,6 +1871,9 @@ public class DetectionEngine {
     }
 
     private CoachPlan buildAutoDetectCoachPlan(long now) {
+        if (!config.isAutoDetectAvailable()) {
+            return CoachPlan.none("Auto Detect coming later. Guided is the stable release mode.");
+        }
         if (!hasPlayerAndWorld()) {
             return CoachPlan.none("Auto Detect: waiting for a loaded world.");
         }
@@ -2159,22 +2162,48 @@ public class DetectionEngine {
             || lastFeatures == null
             || lastPatternSnapshot == null
             || now - lastPlacementTime > GUIDED_LIVE_START_WINDOW_MS
-            || lastPlacementClassification != PlacementClassification.SPEED_BRIDGE
+            || !lastFeatures.useItemActive
             || !lastFeatures.movementEvent
             || lastFeatures.forwardRunPlacement
-            || !lastFeatures.outwardExtensionPlacement) {
+            || !lastFeatures.outwardExtensionPlacement
+            || attackPressedEdgeThisTick
+            || isKeyDown(mc.gameSettings == null ? null : mc.gameSettings.keyBindAttack)) {
+            return false;
+        }
+
+        boolean safeMode = config.isMultiplayerSafeMode();
+        double bridgeContextFloor = safeMode ? 0.28D : 0.20D;
+        double outwardFloor = safeMode ? 0.22D : 0.14D;
+        double diagonalFloor = safeMode ? 0.26D : 0.18D;
+        double forwardRunCeiling = safeMode ? 0.18D : 0.28D;
+
+        if (lastPatternSnapshot.bridgeContextRatio < bridgeContextFloor
+            || lastPatternSnapshot.outwardExtensionRatio < outwardFloor
+            || lastPatternSnapshot.forwardRunRatio > forwardRunCeiling) {
+            return false;
+        }
+        if (safeMode
+            && lastFeatures.sprintingActive
+            && !lastFeatures.crouchActive
+            && !lastFeatures.isMovingBackward
+            && lastFeatures.playerForwardMotion >= 0.025D) {
             return false;
         }
 
         if (config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL) {
-            return lastFeatures.isDiagonal
-                && lastPatternSnapshot.diagonalRatio >= 0.25D
-                && lastPatternSnapshot.bridgeContextRatio >= 0.45D;
+            SpeedBridgePatterns.Direction observedDirection = SpeedBridgePatterns.Direction.fromStep(
+                Integer.signum(lastFeatures.dx), Integer.signum(lastFeatures.dz));
+            return (lastFeatures.isDiagonal || lastPatternSnapshot.diagonalRatio >= diagonalFloor)
+                && observedDirection != null
+                && observedDirection.isDiagonal();
         }
 
-        return !lastFeatures.isDiagonal
-            && lastPatternSnapshot.bridgeContextRatio >= 0.45D
-            && lastPatternSnapshot.outwardExtensionRatio >= 0.30D;
+        SpeedBridgePatterns.Direction observedDirection = SpeedBridgePatterns.Direction.fromStep(
+            Integer.signum(lastFeatures.dx), Integer.signum(lastFeatures.dz));
+        return observedDirection != null
+            && !observedDirection.isDiagonal()
+            && !lastFeatures.isDiagonal
+            && lastPatternSnapshot.diagonalRatio < 0.30D;
     }
 
     private SpeedBridgePatterns.Direction resolveGuidedLiveStartDirection() {
@@ -2183,16 +2212,19 @@ public class DetectionEngine {
         }
 
         ModConfig.GuidedSpeedVariantGroup variantGroup = config.getGuidedSpeedVariantGroup();
-        if (variantGroup == ModConfig.GuidedSpeedVariantGroup.STRAIGHT) {
-            SpeedBridgePatterns.Direction placementDirection = SpeedBridgePatterns.Direction.fromStep(
-                Integer.signum(lastFeatures.dx), Integer.signum(lastFeatures.dz));
-            if (placementDirection != null && !placementDirection.isDiagonal()) {
-                return placementDirection;
-            }
-        } else if (!lastFeatures.isDiagonal) {
-            return null;
+        SpeedBridgePatterns.Direction placementDirection = SpeedBridgePatterns.Direction.fromStep(
+            Integer.signum(lastFeatures.dx), Integer.signum(lastFeatures.dz));
+        if (placementDirection != null && isCandidateDirectionForVariantGroup(placementDirection, variantGroup)) {
+            return placementDirection;
         }
-
+        if (variantGroup == ModConfig.GuidedSpeedVariantGroup.DIAGONAL && !lastFeatures.isDiagonal) {
+            SpeedBridgePatterns.Direction mappedDirection = mapStraightDirectionToDiagonal(
+                resolveGuidedDirectionFromFacing(ModConfig.GuidedSpeedVariantGroup.STRAIGHT),
+                config.getGuidedDiagonalFace());
+            if (mappedDirection != null) {
+                return mappedDirection;
+            }
+        }
         return resolveGuidedDirectionFromFacing(variantGroup);
     }
 
@@ -2409,24 +2441,15 @@ public class DetectionEngine {
         if (direction == null || direction.isDiagonal()) {
             return direction;
         }
-
-        boolean faceB = face == ModConfig.GuidedDiagonalFace.FACE_B;
-        switch (direction) {
-            case FORWARD:
-                return faceB ? SpeedBridgePatterns.Direction.DIAGONAL_FORWARD_RIGHT
-                    : SpeedBridgePatterns.Direction.DIAGONAL_FORWARD_LEFT;
-            case BACKWARD:
-                return faceB ? SpeedBridgePatterns.Direction.DIAGONAL_BACK_RIGHT
-                    : SpeedBridgePatterns.Direction.DIAGONAL_BACK_LEFT;
-            case LEFT:
-                return faceB ? SpeedBridgePatterns.Direction.DIAGONAL_FORWARD_LEFT
-                    : SpeedBridgePatterns.Direction.DIAGONAL_BACK_LEFT;
-            case RIGHT:
-                return faceB ? SpeedBridgePatterns.Direction.DIAGONAL_FORWARD_RIGHT
-                    : SpeedBridgePatterns.Direction.DIAGONAL_BACK_RIGHT;
-            default:
-                return null;
+        SpeedBridgePatterns.Direction lateral = face == ModConfig.GuidedDiagonalFace.FACE_B
+            ? rotateRight(direction)
+            : rotateLeft(direction);
+        if (lateral == null) {
+            return null;
         }
+        return SpeedBridgePatterns.Direction.fromStep(
+            direction.getStepDx() + lateral.getStepDx(),
+            direction.getStepDz() + lateral.getStepDz());
     }
 
     private SpeedBridgePatterns.Direction mapDiagonalDirectionToStraight(SpeedBridgePatterns.Direction direction,
@@ -2435,10 +2458,65 @@ public class DetectionEngine {
             return direction;
         }
 
-        if (face == ModConfig.GuidedDiagonalFace.FACE_B) {
-            return SpeedBridgePatterns.Direction.fromStep(Integer.signum(direction.getStepDx()), 0);
+        SpeedBridgePatterns.Direction xComponent = SpeedBridgePatterns.Direction.fromStep(
+            Integer.signum(direction.getStepDx()), 0);
+        SpeedBridgePatterns.Direction zComponent = SpeedBridgePatterns.Direction.fromStep(
+            0, Integer.signum(direction.getStepDz()));
+        if (xComponent == null || zComponent == null) {
+            return null;
         }
-        return SpeedBridgePatterns.Direction.fromStep(0, Integer.signum(direction.getStepDz()));
+        if (face == ModConfig.GuidedDiagonalFace.FACE_B) {
+            if (rotateRight(zComponent) == xComponent) {
+                return zComponent;
+            }
+            if (rotateRight(xComponent) == zComponent) {
+                return xComponent;
+            }
+            return xComponent;
+        }
+        if (rotateLeft(zComponent) == xComponent) {
+            return zComponent;
+        }
+        if (rotateLeft(xComponent) == zComponent) {
+            return xComponent;
+        }
+        return zComponent;
+    }
+
+    private SpeedBridgePatterns.Direction rotateLeft(SpeedBridgePatterns.Direction direction) {
+        if (direction == null || direction.isDiagonal()) {
+            return null;
+        }
+        switch (direction) {
+            case FORWARD:
+                return SpeedBridgePatterns.Direction.LEFT;
+            case LEFT:
+                return SpeedBridgePatterns.Direction.BACKWARD;
+            case BACKWARD:
+                return SpeedBridgePatterns.Direction.RIGHT;
+            case RIGHT:
+                return SpeedBridgePatterns.Direction.FORWARD;
+            default:
+                return null;
+        }
+    }
+
+    private SpeedBridgePatterns.Direction rotateRight(SpeedBridgePatterns.Direction direction) {
+        if (direction == null || direction.isDiagonal()) {
+            return null;
+        }
+        switch (direction) {
+            case FORWARD:
+                return SpeedBridgePatterns.Direction.RIGHT;
+            case RIGHT:
+                return SpeedBridgePatterns.Direction.BACKWARD;
+            case BACKWARD:
+                return SpeedBridgePatterns.Direction.LEFT;
+            case LEFT:
+                return SpeedBridgePatterns.Direction.FORWARD;
+            default:
+                return null;
+        }
     }
 
     private SpeedBridgePatterns.Direction resolveAutoDetectDirection() {
@@ -3064,7 +3142,9 @@ public class DetectionEngine {
         long now = System.currentTimeMillis();
         ModConfig.CoachingMode coachingMode = config.getCoachingMode();
         if (coachingMode == ModConfig.CoachingMode.OFF) {
-            return "Coaching mode is off. Select Auto Detect or Guided to show ghost blocks.";
+            return config.isAutoDetectAvailable()
+                ? "Coaching mode is off. Select Auto Detect or Guided to show ghost blocks."
+                : "Coaching mode is off. Guided is the stable release mode and Auto Detect is coming later.";
         }
         if (coachingMode == ModConfig.CoachingMode.GUIDED) {
             BlockPos startAnchor = getGuidedStartAnchor(now);
@@ -3101,6 +3181,9 @@ public class DetectionEngine {
             return "Training ready: " + lastCoachPlan.summary;
         }
 
+        if (!config.isAutoDetectAvailable()) {
+            return "Auto Detect coming later. Guided is the stable release mode.";
+        }
         if (lastCoachPlan == null || !lastCoachPlan.isActive() || currentState == BridgingState.IDLE) {
             return "Auto Detect: waiting for a straight or diagonal bridge pattern.";
         }
@@ -3136,6 +3219,9 @@ public class DetectionEngine {
                     : "Next block: hold bridge blocks to preview the drill";
             }
         }
+        if (!config.isAutoDetectAvailable()) {
+            return "Next block: Auto Detect coming later";
+        }
         if (lastCoachPlan == null || lastCoachPlan.getPrimaryGhost() == null) {
             return "Next block: waiting for a straight or diagonal bridge lane";
         }
@@ -3153,6 +3239,9 @@ public class DetectionEngine {
         }
         if (coachingMode == ModConfig.CoachingMode.GUIDED) {
             return config.getGuidedTrainingDisplayName();
+        }
+        if (!config.isAutoDetectAvailable()) {
+            return "Auto Detect (Coming Later)";
         }
         return lastCoachPlan == null || !lastCoachPlan.isActive()
             ? "Auto Detect"

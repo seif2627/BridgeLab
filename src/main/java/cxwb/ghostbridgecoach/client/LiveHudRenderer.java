@@ -17,6 +17,7 @@ import java.util.List;
  */
 public class LiveHudRenderer {
 
+    private static final float UI_REFERENCE_SCALE_FACTOR = 2.0F;
     private static final int HUD_MARGIN = 10;
     private static final int HUD_MIN_WIDTH = 182;
     private static final int HUD_MAX_HINT_LINES = 2;
@@ -90,10 +91,11 @@ public class LiveHudRenderer {
         DetectionEngine.DebugSnapshot snapshot = engine.getLastDebugSnapshot();
         HudLayout layout = buildLayout(state, snapshot);
         int padding = 10;
+        float hudScale = getHudRenderScale(mc, config);
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(layout.x, layout.y, 0.0F);
-        GlStateManager.scale(config.getHudScale(), config.getHudScale(), 1.0F);
+        GlStateManager.scale(hudScale, hudScale, 1.0F);
 
         UiDraw.drawPanelSurface(theme, 0, 0, layout.rawWidth, layout.rawHeight, 8);
         UiDraw.drawRoundedRect(8, 7, 68, 12, 6, UiDraw.withAlpha(theme.accentStrong, 72));
@@ -120,9 +122,13 @@ public class LiveHudRenderer {
         UiTheme theme = UiTheme.resolve(config.getTheme());
         String text = "Ghost Bridge Coach - Press " + describeKey(config.getOpenPanelKeyCode());
         int hintWidth = mc.fontRendererObj.getStringWidth(text) + 14;
+        float hintScale = getUiScaleCompensation(mc);
+        int hintX = scaleBaseUiCoordinate(mc, 10);
+        int hintY = scaleBaseUiCoordinate(mc, 10);
 
         GlStateManager.pushMatrix();
-        GlStateManager.translate(10.0F, 10.0F, 0.0F);
+        GlStateManager.translate(hintX, hintY, 0.0F);
+        GlStateManager.scale(hintScale, hintScale, 1.0F);
         UiDraw.drawShadow(theme, 0, 0, hintWidth, 18, 7);
         UiDraw.drawRoundedRect(0, 0, hintWidth, 18, 7, theme.hintFill);
         UiDraw.drawRectOutline(1, 1, hintWidth - 2, 16, 1, theme.hintBorder);
@@ -169,10 +175,11 @@ public class LiveHudRenderer {
         ScaledResolution scaledResolution = new ScaledResolution(mc);
         int screenWidth = scaledResolution.getScaledWidth();
         int screenHeight = scaledResolution.getScaledHeight();
-        float hudScale = Math.max(0.75F, config.getHudScale());
+        float hudScale = getHudRenderScale(mc, config);
+        int hudMargin = Math.max(6, scaleBaseUiCoordinate(mc, HUD_MARGIN));
         int padding = 10;
         int availableRawWidth = Math.max(HUD_MIN_WIDTH,
-            (int) Math.floor((screenWidth - HUD_MARGIN * 2) / Math.max(0.75F, hudScale)));
+            (int) Math.floor((screenWidth - hudMargin * 2) / Math.max(0.75F, hudScale)));
         int pillWidth = 58;
         int contentMaxWidth = Math.max(96, availableRawWidth - padding * 2);
         boolean developerMode = config.isDeveloperModeEnabled();
@@ -208,9 +215,41 @@ public class LiveHudRenderer {
         int rawHeight = 44 + hintLines.size() * 10;
         int scaledWidth = Math.round(rawWidth * hudScale);
         int scaledHeight = Math.round(rawHeight * hudScale);
-        int x = clamp(config.getHudX(), HUD_MARGIN, Math.max(HUD_MARGIN, screenWidth - scaledWidth - HUD_MARGIN));
-        int y = clamp(config.getHudY(), HUD_MARGIN, Math.max(HUD_MARGIN, screenHeight - scaledHeight - HUD_MARGIN));
+        int x = clamp(scaleBaseUiCoordinate(mc, config.getHudX()), hudMargin,
+            Math.max(hudMargin, screenWidth - scaledWidth - hudMargin));
+        int y = clamp(scaleBaseUiCoordinate(mc, config.getHudY()), hudMargin,
+            Math.max(hudMargin, screenHeight - scaledHeight - hudMargin));
         return new HudLayout(x, y, rawWidth, rawHeight, scaledWidth, scaledHeight, stateText, rateText, confidenceText, hintLines);
+    }
+
+    public static float getUiScaleCompensation(Minecraft mc) {
+        if (mc == null) {
+            return 1.0F;
+        }
+        ScaledResolution resolution = new ScaledResolution(mc);
+        return UI_REFERENCE_SCALE_FACTOR / Math.max(1, resolution.getScaleFactor());
+    }
+
+    public static float getHudRenderScale(Minecraft mc, ModConfig config) {
+        float configuredScale = config == null ? 1.0F : config.getHudScale();
+        return Math.max(0.75F, configuredScale) * getUiScaleCompensation(mc);
+    }
+
+    public static float getDevOverlayRenderScale(Minecraft mc, ModConfig config) {
+        float configuredScale = config == null ? 1.0F : config.getDevOverlayScale();
+        return Math.max(0.75F, configuredScale) * getUiScaleCompensation(mc);
+    }
+
+    public static int scaleBaseUiCoordinate(Minecraft mc, int baseValue) {
+        return Math.round(baseValue * getUiScaleCompensation(mc));
+    }
+
+    public static int unscaleBaseUiCoordinate(Minecraft mc, int runtimeValue) {
+        float compensation = getUiScaleCompensation(mc);
+        if (compensation <= 0.0001F) {
+            return runtimeValue;
+        }
+        return Math.round(runtimeValue / compensation);
     }
 
     private int getLongestLineWidth(List<String> lines) {

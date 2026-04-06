@@ -57,7 +57,7 @@ public class PanelGui extends GuiScreen {
     private static final int SESSION_ROW_BODY_HEIGHT = 56;
     private static final int RESET_ROW_HEIGHT = 92;
     private static final int REVIEWS_HEADER_HEIGHT = 86;
-    private static final int LIVE_DISPLAY_CARD_HEIGHT = 242;
+    private static final int LIVE_DISPLAY_CARD_HEIGHT = 266;
     private static final int LIVE_PREVIEW_CARD_HEIGHT = 164;
     private static final int LIVE_REVIEW_CHART_HEIGHT = 56;
     private static final int REVIEW_CHART_HEIGHT = 60;
@@ -83,7 +83,7 @@ public class PanelGui extends GuiScreen {
     private static final int KEYBIND_CLEAR_BUTTON_WIDTH = 18;
     private static final int KEYBIND_GROUP_GAP = 10;
     private static final int UI_EDITOR_MARGIN = 8;
-    private static final int UI_EDITOR_SNAP_DISTANCE = 10;
+    private static final int UI_EDITOR_SNAP_DISTANCE = 12;
     private static final int UI_EDITOR_GRID_SIZE = 8;
     private static final ModConfig.GuidedPreset[] STRAIGHT_PRESET_LAYOUT = {
         ModConfig.GuidedPreset.STRAIGHT_NORMAL,
@@ -163,6 +163,7 @@ public class PanelGui extends GuiScreen {
         RESIZE,
         CONTENT_SCALE,
         HUD_SCALE,
+        DEV_OVERLAY_SCALE,
         HUD_EDIT,
         DEV_OVERLAY_EDIT,
         REVIEW_SEGMENT_SIZE,
@@ -175,7 +176,8 @@ public class PanelGui extends GuiScreen {
         START_SESSION,
         RENAME_SESSION,
         DELETE_SESSION,
-        RESET_MOD_DATA
+        RESET_MOD_DATA,
+        ADVANCED_MULTIPLAYER
     }
 
     private static final class WrappedTextBlock {
@@ -353,8 +355,8 @@ public class PanelGui extends GuiScreen {
             drawGradientRect(0, 0, width, height, theme.overlay, UiDraw.withAlpha(0xFF000000, 180));
         }
 
-        int panelX = config.getPanelX();
-        int panelY = config.getPanelY();
+        int panelX = getPanelScreenX();
+        int panelY = getPanelScreenY();
         int panelWidth = getEffectivePanelWidth();
         int panelHeight = getEffectivePanelHeight();
         float contentScale = getContentScale();
@@ -513,6 +515,9 @@ public class PanelGui extends GuiScreen {
         if (activeModal == ModalType.RESET_MOD_DATA) {
             return 156;
         }
+        if (activeModal == ModalType.ADVANCED_MULTIPLAYER) {
+            return 156;
+        }
         if (activeModal == ModalType.RENAME_SESSION) {
             return 140;
         }
@@ -593,13 +598,20 @@ public class PanelGui extends GuiScreen {
         drawButton(theme, x + 172, cursorY + 152, 22, 18, "+", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         fontRendererObj.drawString(getEffectivePanelWidth() + " x " + getEffectivePanelHeight(), x + 200, cursorY + 158, theme.text);
         SliderGeometry contentScaleGeometry = getSliderGeometry(x + 14, cursorY + 180, width - 28);
-        drawSlider(theme, x + 14, cursorY + 180, width - 28, "Content Scale", config.getContentScale(), MIN_SCALE, MAX_SCALE);
+        drawSlider(theme, x + 14, cursorY + 180, width - 28, "Panel Scale", config.getContentScale(), MIN_SCALE, MAX_SCALE);
         drawButton(theme, contentScaleGeometry.minusX, contentScaleGeometry.buttonY, 18, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, contentScaleGeometry.plusX, contentScaleGeometry.buttonY, 18, 18, "+", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         SliderGeometry hudScaleGeometry = getSliderGeometry(x + 14, cursorY + 202, width - 28);
         drawSlider(theme, x + 14, cursorY + 202, width - 28, "HUD Scale", config.getHudScale(), MIN_HUD_SCALE, MAX_HUD_SCALE);
         drawButton(theme, hudScaleGeometry.minusX, hudScaleGeometry.buttonY, 18, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, hudScaleGeometry.plusX, hudScaleGeometry.buttonY, 18, 18, "+", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        SliderGeometry devOverlayScaleGeometry = getSliderGeometry(x + 14, cursorY + 224, width - 28);
+        drawSlider(theme, x + 14, cursorY + 224, width - 28, "Dev Overlay Scale",
+            config.getDevOverlayScale(), MIN_HUD_SCALE, MAX_HUD_SCALE);
+        drawButton(theme, devOverlayScaleGeometry.minusX, devOverlayScaleGeometry.buttonY, 18, 18, "-",
+            ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, devOverlayScaleGeometry.plusX, devOverlayScaleGeometry.buttonY, 18, 18, "+",
+            ButtonStyle.SECONDARY, mouseX, mouseY, true);
         cursorY += getLiveDisplayCardHeight(width) + UiTheme.SECTION_GAP;
 
         drawScalePreviewCard(theme, x, cursorY, width);
@@ -752,15 +764,23 @@ public class PanelGui extends GuiScreen {
         cursorY += getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
 
         int settingsHintHeight = getWrappedHeight(
-            "Theme stays in the header. Enable Developer Mode only when you want review, compare, and debug tools.",
+            "Theme stays in the header. Panel Scale and HUD Scale stay independent from Minecraft GUI Scale so the mod keeps a steadier release-size footprint.",
             width - 28);
-        int settingsCardHeight = Math.max(112, 74 + settingsHintHeight);
+        int settingsCardHeight = Math.max(164, 126 + settingsHintHeight);
         drawCard(theme, x, cursorY, width, settingsCardHeight, "Player Settings");
         drawToggle(theme, x + 14, cursorY + 30, width - 28, "HUD Overlay", config.isHudEnabled(), mouseX, mouseY);
         drawToggle(theme, x + 14, cursorY + 50, width - 28, "Developer Mode", config.isDeveloperModeEnabled(), mouseX, mouseY);
+        drawStatPair(theme, x + 14, cursorY + 74, width - 140, "Panel Scale",
+            String.format(Locale.US, "%.2fx", config.getContentScale()), theme.text);
+        drawButton(theme, x + width - 74, cursorY + 70, 22, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, config.getContentScale() > MIN_SCALE);
+        drawButton(theme, x + width - 48, cursorY + 70, 22, 18, "+", ButtonStyle.SECONDARY, mouseX, mouseY, config.getContentScale() < MAX_SCALE);
+        drawStatPair(theme, x + 14, cursorY + 96, width - 140, "HUD Scale",
+            String.format(Locale.US, "%.2fx", config.getHudScale()), theme.text);
+        drawButton(theme, x + width - 74, cursorY + 92, 22, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, config.getHudScale() > MIN_HUD_SCALE);
+        drawButton(theme, x + width - 48, cursorY + 92, 22, 18, "+", ButtonStyle.SECONDARY, mouseX, mouseY, config.getHudScale() < MAX_HUD_SCALE);
         drawWrappedText(
-            "Theme stays in the header. Enable Developer Mode only when you want review, compare, and debug tools.",
-            x + 14, cursorY + 74, width - 28, theme.muted);
+            "Theme stays in the header. Panel Scale and HUD Scale stay independent from Minecraft GUI Scale so the mod keeps a steadier release-size footprint.",
+            x + 14, cursorY + 118, width - 28, theme.muted);
         cursorY += settingsCardHeight + UiTheme.SECTION_GAP;
 
         drawKeybindsCard(theme, x, cursorY, width, mouseX, mouseY);
@@ -805,8 +825,8 @@ public class PanelGui extends GuiScreen {
 
     private int getTrainingModeCardHeight(int width) {
         String note = getTrainingModeStatusText();
-        int noteY = config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 186 : 96;
-        return Math.max(config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 222 : 132,
+        int noteY = config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 206 : 116;
+        return Math.max(config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 242 : 152,
             noteY + getWrappedHeight(note, width - 28) + 14);
     }
 
@@ -828,32 +848,28 @@ public class PanelGui extends GuiScreen {
         if (config.getCoachingMode() == ModConfig.CoachingMode.GUIDED) {
             return engine.getCoachStatusText();
         }
-        if (config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT) {
-            return "Auto Detect follows simple straight or diagonal no-jump bridge lanes and keeps stack-up guidance when the context is clean enough.";
-        }
-        return "Off hides ghost blocks. Switch to Guided to lock a speed drill or Auto Detect to keep the passive classifier path.";
+        return "Off hides ghost blocks. Guided is the stable release mode for this build, and Auto Detect is coming later.";
     }
 
     private void drawTrainingModeCard(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
         int height = getTrainingModeCardHeight(width);
         int innerWidth = width - 28;
         int modeGap = 4;
-        int modeWidth = (innerWidth - modeGap * 2) / 3;
+        int modeWidth = (innerWidth - modeGap) / 2;
         int modeY = y + 28;
         int cueY = y + 54;
-        int startY = y + 76;
+        int safeModeY = y + 74;
+        int startY = y + 96;
 
         drawCard(theme, x, y, width, height, "Training Mode");
         drawButton(theme, x + 14, modeY, modeWidth, 20, "Off",
             config.getCoachingMode() == ModConfig.CoachingMode.OFF ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
             mouseX, mouseY, true);
-        drawButton(theme, x + 14 + modeWidth + modeGap, modeY, modeWidth, 20, "Auto Detect",
-            config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
-            mouseX, mouseY, true);
-        drawButton(theme, x + 14 + (modeWidth + modeGap) * 2, modeY, modeWidth, 20, "Guided",
+        drawButton(theme, x + 14 + modeWidth + modeGap, modeY, modeWidth, 20, "Guided",
             config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
             mouseX, mouseY, true);
         drawToggle(theme, x + 14, cueY, innerWidth, "Cue Sound", config.isCueSoundEnabled(), mouseX, mouseY);
+        drawToggle(theme, x + 14, safeModeY, innerWidth, "Server Safe Mode", config.isMultiplayerSafeMode(), mouseX, mouseY);
         drawStatPair(theme, x + 14, startY, innerWidth, "Start Point",
             getGuidedStartDisplayText(), getGuidedStartDisplayColor(theme));
 
@@ -863,45 +879,43 @@ public class PanelGui extends GuiScreen {
             boolean jumpSelectorEnabled = config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP;
             boolean diagonalNormalSelected = config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
                 && config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.NORMAL;
-            drawStatPair(theme, x + 14, y + 92, innerWidth, "Family",
+            drawStatPair(theme, x + 14, y + 112, innerWidth, "Family",
                 config.getGuidedTrainingFamily().getDisplayName(), theme.text);
-            drawButton(theme, x + 14, y + 112, optionWidth, 20, "Straight",
+            drawButton(theme, x + 14, y + 132, optionWidth, 20, "Straight",
                 config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.STRAIGHT
                     ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
-            drawButton(theme, x + 18 + optionWidth, y + 112, optionWidth, 20, "Diagonal",
+            drawButton(theme, x + 18 + optionWidth, y + 132, optionWidth, 20, "Diagonal",
                 config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
                     ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
-            drawButton(theme, x + 14, y + 136, optionWidth, 20, "Normal",
+            drawButton(theme, x + 14, y + 156, optionWidth, 20, "Normal",
                 config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.NORMAL
                     ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
-            drawButton(theme, x + 18 + optionWidth, y + 136, optionWidth, 20, "Jump",
+            drawButton(theme, x + 18 + optionWidth, y + 156, optionWidth, 20, "Jump",
                 config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP
                     ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
             if (jumpSelectorEnabled) {
-                drawButton(theme, x + 14, y + 160, 20, 20, "-", ButtonStyle.SECONDARY,
+                drawButton(theme, x + 14, y + 180, 20, 20, "-", ButtonStyle.SECONDARY,
                     mouseX, mouseY, config.getGuidedBlocksBeforeJump() > 0);
-                drawButton(theme, x + 38, y + 160, innerWidth - 48, 20,
+                drawButton(theme, x + 38, y + 180, innerWidth - 48, 20,
                     "Blocks Before Jump: " + config.getGuidedBlocksBeforeJump(),
                     ButtonStyle.SECONDARY, mouseX, mouseY, false);
-                drawButton(theme, x + 14 + innerWidth - 20, y + 160, 20, 20, "+", ButtonStyle.SECONDARY,
+                drawButton(theme, x + 14 + innerWidth - 20, y + 180, 20, 20, "+", ButtonStyle.SECONDARY,
                     mouseX, mouseY, config.getGuidedBlocksBeforeJump() < 3);
             } else if (diagonalNormalSelected) {
-                drawButton(theme, x + 14, y + 160, innerWidth, 20,
+                drawButton(theme, x + 14, y + 180, innerWidth, 20,
                     "Diagonal Face: " + config.getGuidedDiagonalFace().getDisplayName(),
                     ButtonStyle.SECONDARY, mouseX, mouseY, true);
             }
-            noteY = y + 186;
+            noteY = y + 206;
         } else {
-            noteY = y + 96;
+            noteY = y + 116;
         }
 
-        int noteColor = config.getCoachingMode() == ModConfig.CoachingMode.OFF
-            ? theme.muted
-            : config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT ? theme.warning : theme.text;
+        int noteColor = config.getCoachingMode() == ModConfig.CoachingMode.OFF ? theme.muted : theme.text;
         drawWrappedText(getTrainingModeStatusText(), x + 14, noteY, innerWidth, noteColor);
     }
 
@@ -926,35 +940,44 @@ public class PanelGui extends GuiScreen {
         if (isSingleplayerPracticeAvailable()) {
             return "Singleplayer only. Mark Start updates respawn and clears tracked drill blocks. Reset Drill clears the current guided practice lane and sends you back to start.";
         }
-        return "World helpers stay disabled on servers. Guided live lanes arm from the first clean bridge placement, so Mark Start is optional in multiplayer.";
+        return config.isMultiplayerSafeMode()
+            ? "World helpers stay disabled on servers. Server Safe Mode keeps Guided live lanes conservative so multiplayer practice only arms from clean bridge openings."
+            : "World helpers stay disabled on servers. Advanced mode relaxes Guided live-start checks, but server safety is not guaranteed.";
     }
 
     private String getPlayerPracticeSetupNoteText() {
         if (isSingleplayerPracticeAvailable()) {
             return "Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear. Reset Drill clears tracked practice blocks tied to this anchor.";
         }
-        return "Singleplayer helpers stay disabled on servers. Guided mode can still arm a live lane from the first clean bridge placement without Mark Start.";
+        return config.isMultiplayerSafeMode()
+            ? "Singleplayer helpers stay disabled on servers. Guided mode can still arm a live lane from a clean bridge opening without Mark Start."
+            : "Singleplayer helpers stay disabled on servers. Advanced mode keeps Guided available without Mark Start, but live-server behavior is less conservative.";
     }
 
     private boolean handleTrainingModeCardClick(int mouseX, int mouseY, int cardY, int width) {
         int innerWidth = width - 28;
         int modeGap = 4;
-        int modeWidth = (innerWidth - modeGap * 2) / 3;
+        int modeWidth = (innerWidth - modeGap) / 2;
         int modeY = cardY + 28;
         if (isInside(mouseX, mouseY, 14, modeY, modeWidth, 20)) {
             config.setCoachingMode(ModConfig.CoachingMode.OFF);
             return true;
         }
         if (isInside(mouseX, mouseY, 14 + modeWidth + modeGap, modeY, modeWidth, 20)) {
-            config.setCoachingMode(ModConfig.CoachingMode.AUTO_DETECT);
-            return true;
-        }
-        if (isInside(mouseX, mouseY, 14 + (modeWidth + modeGap) * 2, modeY, modeWidth, 20)) {
             config.setCoachingMode(ModConfig.CoachingMode.GUIDED);
             return true;
         }
         if (isToggleHit(mouseX, mouseY, 14, cardY + 54, innerWidth)) {
             config.setCueSoundEnabled(!config.isCueSoundEnabled());
+            return true;
+        }
+        if (isToggleHit(mouseX, mouseY, 14, cardY + 74, innerWidth)) {
+            if (config.isMultiplayerSafeMode()) {
+                openAdvancedMultiplayerModal();
+            } else {
+                config.setMultiplayerSafeMode(true);
+                keybindStatusText = "Server Safe Mode re-enabled.";
+            }
             return true;
         }
 
@@ -966,33 +989,33 @@ public class PanelGui extends GuiScreen {
         boolean jumpSelectorEnabled = config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP;
         boolean diagonalNormalSelected = config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
             && config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.NORMAL;
-        if (isInside(mouseX, mouseY, 14, cardY + 112, optionWidth, 20)) {
+        if (isInside(mouseX, mouseY, 14, cardY + 132, optionWidth, 20)) {
             config.setGuidedSpeedVariantGroup(ModConfig.GuidedSpeedVariantGroup.STRAIGHT);
             return true;
         }
-        if (isInside(mouseX, mouseY, 18 + optionWidth, cardY + 112, optionWidth, 20)) {
+        if (isInside(mouseX, mouseY, 18 + optionWidth, cardY + 132, optionWidth, 20)) {
             config.setGuidedSpeedVariantGroup(ModConfig.GuidedSpeedVariantGroup.DIAGONAL);
             return true;
         }
-        if (isInside(mouseX, mouseY, 14, cardY + 136, optionWidth, 20)) {
+        if (isInside(mouseX, mouseY, 14, cardY + 156, optionWidth, 20)) {
             config.setGuidedSpeedMutation(ModConfig.GuidedSpeedMutation.NORMAL);
             return true;
         }
-        if (isInside(mouseX, mouseY, 18 + optionWidth, cardY + 136, optionWidth, 20)) {
+        if (isInside(mouseX, mouseY, 18 + optionWidth, cardY + 156, optionWidth, 20)) {
             config.setGuidedSpeedMutation(ModConfig.GuidedSpeedMutation.JUMP);
             return true;
         }
-        if (diagonalNormalSelected && isInside(mouseX, mouseY, 14, cardY + 160, innerWidth, 20)) {
+        if (diagonalNormalSelected && isInside(mouseX, mouseY, 14, cardY + 180, innerWidth, 20)) {
             config.toggleGuidedDiagonalFace();
             return true;
         }
         if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 0
-            && isInside(mouseX, mouseY, 14, cardY + 160, 20, 20)) {
+            && isInside(mouseX, mouseY, 14, cardY + 180, 20, 20)) {
             config.setGuidedBlocksBeforeJump(config.getGuidedBlocksBeforeJump() - 1);
             return true;
         }
         if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 3
-            && isInside(mouseX, mouseY, 14 + innerWidth - 20, cardY + 160, 20, 20)) {
+            && isInside(mouseX, mouseY, 14 + innerWidth - 20, cardY + 180, 20, 20)) {
             config.setGuidedBlocksBeforeJump(config.getGuidedBlocksBeforeJump() + 1);
             return true;
         }
@@ -1015,7 +1038,7 @@ public class PanelGui extends GuiScreen {
                 + ". Esc cancels. Backspace or Delete clears this preset binding.";
         }
         if (editUiMode) {
-            return "Edit UI is active. Drag the HUD or Dev Overlay boxes on the game view. Grid, center, and overlay alignment snap when you are close.";
+            return "Edit UI is active. Drag the HUD or Dev Overlay boxes on the game view. Grid, center, edge, and overlay alignment snap when you are close.";
         }
         if (!keybindStatusText.isEmpty()) {
             return keybindStatusText;
@@ -1626,8 +1649,8 @@ public class PanelGui extends GuiScreen {
         }
         if (isInside(uiMouseX, uiMouseY, 12, 10, getUiWidth() - 24, 38)) {
             dragMode = DragMode.PANEL;
-            dragOffsetX = mouseX - config.getPanelX();
-            dragOffsetY = mouseY - config.getPanelY();
+            dragOffsetX = mouseX - getPanelScreenX();
+            dragOffsetY = mouseY - getPanelScreenY();
             return;
         }
 
@@ -1711,6 +1734,7 @@ public class PanelGui extends GuiScreen {
         int toolsY = keybindsY + getKeybindsCardHeight(width) + UiTheme.SECTION_GAP;
         SliderGeometry contentScaleGeometry = getSliderGeometry(14, displayY + 180, width - 28);
         SliderGeometry hudScaleGeometry = getSliderGeometry(14, displayY + 202, width - 28);
+        SliderGeometry devOverlayScaleGeometry = getSliderGeometry(14, displayY + 224, width - 28);
 
         if (isToggleHit(mouseX, mouseY, 14, displayY + 50, width - 28)) {
             config.toggleHud();
@@ -1734,21 +1758,18 @@ public class PanelGui extends GuiScreen {
             return;
         }
         if (isInside(mouseX, mouseY, 88, displayY + 152, 22, 18)) {
-            config.setPanelWidth(getEffectivePanelWidth() - 40);
-            config.setPanelHeight(getEffectivePanelHeight() - 28);
+            setEffectivePanelSize(getEffectivePanelWidth() - 40, getEffectivePanelHeight() - 28);
             clampPanelToScreen();
             return;
         }
         if (isInside(mouseX, mouseY, 114, displayY + 152, 54, 18)) {
-            config.setPanelWidth(UiTheme.DEFAULT_PANEL_WIDTH);
-            config.setPanelHeight(UiTheme.DEFAULT_PANEL_HEIGHT);
+            setEffectivePanelSize(scaleBaseUiSize(UiTheme.DEFAULT_PANEL_WIDTH), scaleBaseUiSize(UiTheme.DEFAULT_PANEL_HEIGHT));
             centerPanel();
             clampPanelToScreen();
             return;
         }
         if (isInside(mouseX, mouseY, 172, displayY + 152, 22, 18)) {
-            config.setPanelWidth(getEffectivePanelWidth() + 40);
-            config.setPanelHeight(getEffectivePanelHeight() + 28);
+            setEffectivePanelSize(getEffectivePanelWidth() + 40, getEffectivePanelHeight() + 28);
             clampPanelToScreen();
             return;
         }
@@ -1762,7 +1783,7 @@ public class PanelGui extends GuiScreen {
         }
         if (isSliderHit(mouseX, mouseY, 14, displayY + 180, width - 28)) {
             dragMode = DragMode.CONTENT_SCALE;
-            setSliderFromMouse(true, mouseX + getViewportX());
+            setScaleSliderFromMouse(DragMode.CONTENT_SCALE, mouseX + getViewportX());
             return;
         }
         if (isInside(mouseX, mouseY, hudScaleGeometry.minusX, hudScaleGeometry.buttonY, 18, 18)) {
@@ -1775,7 +1796,20 @@ public class PanelGui extends GuiScreen {
         }
         if (isSliderHit(mouseX, mouseY, 14, displayY + 202, width - 28)) {
             dragMode = DragMode.HUD_SCALE;
-            setSliderFromMouse(false, mouseX + getViewportX());
+            setScaleSliderFromMouse(DragMode.HUD_SCALE, mouseX + getViewportX());
+            return;
+        }
+        if (isInside(mouseX, mouseY, devOverlayScaleGeometry.minusX, devOverlayScaleGeometry.buttonY, 18, 18)) {
+            config.setDevOverlayScale(config.getDevOverlayScale() - SCALE_STEP);
+            return;
+        }
+        if (isInside(mouseX, mouseY, devOverlayScaleGeometry.plusX, devOverlayScaleGeometry.buttonY, 18, 18)) {
+            config.setDevOverlayScale(config.getDevOverlayScale() + SCALE_STEP);
+            return;
+        }
+        if (isSliderHit(mouseX, mouseY, 14, displayY + 224, width - 28)) {
+            dragMode = DragMode.DEV_OVERLAY_SCALE;
+            setScaleSliderFromMouse(DragMode.DEV_OVERLAY_SCALE, mouseX + getViewportX());
             return;
         }
 
@@ -1832,10 +1866,10 @@ public class PanelGui extends GuiScreen {
             + getWrappedHeight(coachLegend, width - 28));
         int trainingY = coachCardHeight + UiTheme.SECTION_GAP;
         int settingsHintHeight = getWrappedHeight(
-            "Theme stays in the header. Enable Developer Mode only when you want review, compare, and debug tools.",
+            "Theme stays in the header. Panel Scale and HUD Scale stay independent from Minecraft GUI Scale so the mod keeps a steadier release-size footprint.",
             width - 28);
         int settingsY = trainingY + getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
-        int settingsCardHeight = Math.max(112, 74 + settingsHintHeight);
+        int settingsCardHeight = Math.max(164, 126 + settingsHintHeight);
         int keybindsY = settingsY + settingsCardHeight + UiTheme.SECTION_GAP;
         int toolsY = keybindsY + getKeybindsCardHeight(width) + UiTheme.SECTION_GAP;
 
@@ -1849,6 +1883,22 @@ public class PanelGui extends GuiScreen {
         if (isToggleHit(mouseX, mouseY, 14, settingsY + 50, width - 28)) {
             config.setDeveloperModeEnabled(!config.isDeveloperModeEnabled());
             ensureCurrentTabVisible();
+            return;
+        }
+        if (isInside(mouseX, mouseY, width - 74, settingsY + 70, 22, 18) && config.getContentScale() > MIN_SCALE) {
+            config.setContentScale(config.getContentScale() - SCALE_STEP);
+            return;
+        }
+        if (isInside(mouseX, mouseY, width - 48, settingsY + 70, 22, 18) && config.getContentScale() < MAX_SCALE) {
+            config.setContentScale(config.getContentScale() + SCALE_STEP);
+            return;
+        }
+        if (isInside(mouseX, mouseY, width - 74, settingsY + 92, 22, 18) && config.getHudScale() > MIN_HUD_SCALE) {
+            config.setHudScale(config.getHudScale() - SCALE_STEP);
+            return;
+        }
+        if (isInside(mouseX, mouseY, width - 48, settingsY + 92, 22, 18) && config.getHudScale() < MAX_HUD_SCALE) {
+            config.setHudScale(config.getHudScale() + SCALE_STEP);
             return;
         }
         if (handleKeybindsCardClick(mouseX, mouseY, keybindsY, width)) {
@@ -2287,6 +2337,12 @@ public class PanelGui extends GuiScreen {
         createModalFields("", "");
     }
 
+    private void openAdvancedMultiplayerModal() {
+        activeModal = ModalType.ADVANCED_MULTIPLAYER;
+        modalSessionId = "";
+        createModalFields("", "");
+    }
+
     private void createModalFields(String name, String note) {
         modalNameField = new GuiTextField(0, fontRendererObj, 0, 0, 220, 18);
         modalNameField.setMaxStringLength(64);
@@ -2341,6 +2397,12 @@ public class PanelGui extends GuiScreen {
             closeModal();
             return;
         }
+        if (activeModal == ModalType.ADVANCED_MULTIPLAYER) {
+            config.setMultiplayerSafeMode(false);
+            keybindStatusText = "Advanced multiplayer mode enabled.";
+            closeModal();
+            return;
+        }
         if (activeModal == ModalType.RESET_MOD_DATA) {
             recorder.resetAllData();
             devRecorder.resetStoredLogs();
@@ -2386,7 +2448,9 @@ public class PanelGui extends GuiScreen {
             return;
         }
 
-        if (modalNameField != null && activeModal != ModalType.DELETE_SESSION && activeModal != ModalType.RESET_MOD_DATA) {
+        if (modalNameField != null && activeModal != ModalType.DELETE_SESSION
+            && activeModal != ModalType.RESET_MOD_DATA
+            && activeModal != ModalType.ADVANCED_MULTIPLAYER) {
             modalNameField.mouseClicked(mouseX, mouseY, 0);
         }
         if (modalNoteField != null && activeModal == ModalType.START_SESSION) {
@@ -2406,6 +2470,8 @@ public class PanelGui extends GuiScreen {
             : activeModal == ModalType.RENAME_SESSION ? "Rename Session" : "Delete Session";
         if (activeModal == ModalType.RESET_MOD_DATA) {
             title = "Reset Mod Data";
+        } else if (activeModal == ModalType.ADVANCED_MULTIPLAYER) {
+            title = "Enable Advanced Mode";
         }
         String subtitle = activeModal == ModalType.START_SESSION
             ? "Confirm a session name before recording begins."
@@ -2414,12 +2480,17 @@ public class PanelGui extends GuiScreen {
                 : "Delete this saved session from disk.";
         if (activeModal == ModalType.RESET_MOD_DATA) {
             subtitle = "Clear Ghost Bridge Coach data and return to a first-use state.";
+        } else if (activeModal == ModalType.ADVANCED_MULTIPLAYER) {
+            subtitle = "Advanced multiplayer mode relaxes server-safe guardrails.";
         }
         fontRendererObj.drawString(title, modalX + 16, modalY + 16, theme.text);
         drawWrappedText(subtitle, modalX + 16, modalY + 30, modalWidth - 32, theme.subtle);
 
         if (activeModal == ModalType.RESET_MOD_DATA) {
             drawWrappedText("This removes Ghost Bridge Coach config, saved sessions, compare selections, panel layout state, first-run hint state, and dev logs. Minecraft settings stay untouched.",
+                modalX + 16, modalY + 58, modalWidth - 32, theme.text);
+        } else if (activeModal == ModalType.ADVANCED_MULTIPLAYER) {
+            drawWrappedText("Safe Mode stays on by default. Turning it off can make multiplayer live-start less conservative, but server behavior is not guaranteed safe. Teleports and world-reset helpers still stay disabled on servers.",
                 modalX + 16, modalY + 58, modalWidth - 32, theme.text);
         } else if (activeModal != ModalType.DELETE_SESSION) {
             fontRendererObj.drawString("Session Name", modalX + 16, modalY + 56, theme.subtle);
@@ -2442,8 +2513,12 @@ public class PanelGui extends GuiScreen {
         }
 
         drawButton(theme, modalX + 20, modalY + modalHeight - 34, 92, 20,
-            activeModal == ModalType.DELETE_SESSION ? "Delete" : activeModal == ModalType.RESET_MOD_DATA ? "Reset" : "Confirm",
-            activeModal == ModalType.DELETE_SESSION || activeModal == ModalType.RESET_MOD_DATA ? ButtonStyle.DANGER : ButtonStyle.PRIMARY,
+            activeModal == ModalType.DELETE_SESSION ? "Delete"
+                : activeModal == ModalType.RESET_MOD_DATA ? "Reset"
+                : activeModal == ModalType.ADVANCED_MULTIPLAYER ? "Enable"
+                : "Confirm",
+            activeModal == ModalType.DELETE_SESSION || activeModal == ModalType.RESET_MOD_DATA || activeModal == ModalType.ADVANCED_MULTIPLAYER
+                ? ButtonStyle.DANGER : ButtonStyle.PRIMARY,
             mouseX, mouseY, true);
         drawButton(theme, modalX + 118, modalY + modalHeight - 34, 72, 20, "Cancel", ButtonStyle.SECONDARY, mouseX, mouseY, true);
     }
@@ -2541,7 +2616,7 @@ public class PanelGui extends GuiScreen {
         int previewWidth = (width - 28 - columnGap) / 2;
 
         drawCard(theme, x, y, width, cardHeight, "Scale Preview");
-        drawWrappedText("Preview updates live while you adjust Content Scale and HUD Scale. The real overlay still stays hidden while the panel is open.",
+        drawWrappedText("Preview updates live while you adjust Panel Scale and HUD Scale. The real overlay still stays hidden while the panel is open.",
             x + 14, y + 30, width - 28, theme.muted);
         drawHudPreview(theme, x + 14, bodyY, previewWidth, previewHeight);
         drawContentPreview(theme, x + 14 + previewWidth + columnGap, bodyY, previewWidth, previewHeight);
@@ -2636,7 +2711,7 @@ public class PanelGui extends GuiScreen {
         }
         UiDraw.drawRoundedRect(12, 12, 296, 20, 8, UiDraw.withAlpha(theme.cardFill, 196));
         UiDraw.drawRectOutline(12, 12, 296, 20, 1, theme.cardBorder);
-        fontRendererObj.drawString("Edit UI: drag HUD or Dev Overlay. Grid, center, and overlay snap are active.", 20, 18, theme.text);
+        fontRendererObj.drawString("Edit UI: drag HUD or Dev Overlay. Grid, center, edge, and overlay snap are active.", 20, 18, theme.text);
 
         drawUiEditorBox(theme, hudBounds, "Main HUD" + (config.isHudEnabled() ? "" : " (hidden)"),
             dragMode == DragMode.HUD_EDIT, mouseX, mouseY, theme.toggleOn);
@@ -2682,7 +2757,11 @@ public class PanelGui extends GuiScreen {
     private LiveHudRenderer.HudBounds getHudEditorBounds() {
         LiveHudRenderer.HudBounds bounds = hudRenderer == null ? null : hudRenderer.getHudBounds();
         if (bounds == null || bounds.width <= 0 || bounds.height <= 0) {
-            return new LiveHudRenderer.HudBounds(config.getHudX(), config.getHudY(), 196, 58);
+            return new LiveHudRenderer.HudBounds(
+                LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getHudX()),
+                LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getHudY()),
+                196,
+                58);
         }
         return bounds;
     }
@@ -2693,7 +2772,11 @@ public class PanelGui extends GuiScreen {
             ? mod.getEventHandler().getDevOverlayBounds()
             : null;
         if (bounds == null || bounds.width <= 0 || bounds.height <= 0) {
-            return new LiveHudRenderer.HudBounds(config.getDevOverlayX(), config.getDevOverlayY(), 230, 108);
+            return new LiveHudRenderer.HudBounds(
+                LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getDevOverlayX()),
+                LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getDevOverlayY()),
+                230,
+                108);
         }
         return bounds;
     }
@@ -2706,12 +2789,12 @@ public class PanelGui extends GuiScreen {
         int nextX = snapEditorCoordinate(mouseX - dragOffsetX, bounds.width, width, otherBounds.x, otherBounds.width, true);
         int nextY = snapEditorCoordinate(mouseY - dragOffsetY, bounds.height, height, otherBounds.y, otherBounds.height, false);
         if (mode == DragMode.HUD_EDIT) {
-            config.setHudX(nextX);
-            config.setHudY(nextY);
+            config.setHudX(LiveHudRenderer.unscaleBaseUiCoordinate(mc, nextX));
+            config.setHudY(LiveHudRenderer.unscaleBaseUiCoordinate(mc, nextY));
             return;
         }
-        config.setDevOverlayX(nextX);
-        config.setDevOverlayY(nextY);
+        config.setDevOverlayX(LiveHudRenderer.unscaleBaseUiCoordinate(mc, nextX));
+        config.setDevOverlayY(LiveHudRenderer.unscaleBaseUiCoordinate(mc, nextY));
     }
 
     private int snapEditorCoordinate(int position, int size, int screenSize,
@@ -2759,15 +2842,41 @@ public class PanelGui extends GuiScreen {
                 Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
         }
 
-        return snapEditorToGrid(clampedPosition, size, screenSize);
+        int minPosition = UI_EDITOR_MARGIN;
+        int maxPosition = Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN);
+        if (Math.abs(clampedPosition - minPosition) <= UI_EDITOR_SNAP_DISTANCE) {
+            if (horizontal) {
+                uiEditorSnapGuideX = UI_EDITOR_MARGIN;
+            } else {
+                uiEditorSnapGuideY = UI_EDITOR_MARGIN;
+            }
+            return minPosition;
+        }
+        if (Math.abs(clampedPosition - maxPosition) <= UI_EDITOR_SNAP_DISTANCE) {
+            if (horizontal) {
+                uiEditorSnapGuideX = maxPosition + size;
+            } else {
+                uiEditorSnapGuideY = maxPosition + size;
+            }
+            return maxPosition;
+        }
+
+        return snapEditorToGrid(clampedPosition, size, screenSize, horizontal);
     }
 
-    private int snapEditorToGrid(int position, int size, int screenSize) {
+    private int snapEditorToGrid(int position, int size, int screenSize, boolean horizontal) {
         int clampedPosition = clamp(position, UI_EDITOR_MARGIN,
             Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
         int snappedOffset = Math.round((clampedPosition - UI_EDITOR_MARGIN) / (float) UI_EDITOR_GRID_SIZE) * UI_EDITOR_GRID_SIZE;
-        return clamp(UI_EDITOR_MARGIN + snappedOffset, UI_EDITOR_MARGIN,
+        int snapped = clamp(UI_EDITOR_MARGIN + snappedOffset, UI_EDITOR_MARGIN,
             Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
+        int guide = snapped;
+        if (horizontal) {
+            uiEditorSnapGuideX = guide;
+        } else {
+            uiEditorSnapGuideY = guide;
+        }
+        return snapped;
     }
 
     private boolean isNearEditorCenter(int position, int size, int screenSize) {
@@ -2972,23 +3081,27 @@ public class PanelGui extends GuiScreen {
 
     private void updateActiveDrag(int mouseX, int mouseY) {
         if (dragMode == DragMode.PANEL) {
-            config.setPanelX(mouseX - dragOffsetX);
-            config.setPanelY(mouseY - dragOffsetY);
+            setPanelScreenX(mouseX - dragOffsetX);
+            setPanelScreenY(mouseY - dragOffsetY);
             clampPanelToScreen();
             return;
         }
         if (dragMode == DragMode.RESIZE) {
-            config.setPanelWidth(resizeStartWidth + (mouseX - resizeStartMouseX));
-            config.setPanelHeight(resizeStartHeight + (mouseY - resizeStartMouseY));
+            setEffectivePanelSize(resizeStartWidth + (mouseX - resizeStartMouseX),
+                resizeStartHeight + (mouseY - resizeStartMouseY));
             clampPanelToScreen();
             return;
         }
         if (dragMode == DragMode.CONTENT_SCALE) {
-            setSliderFromMouse(true, toUiX(mouseX));
+            setScaleSliderFromMouse(DragMode.CONTENT_SCALE, toUiX(mouseX));
             return;
         }
         if (dragMode == DragMode.HUD_SCALE) {
-            setSliderFromMouse(false, toUiX(mouseX));
+            setScaleSliderFromMouse(DragMode.HUD_SCALE, toUiX(mouseX));
+            return;
+        }
+        if (dragMode == DragMode.DEV_OVERLAY_SCALE) {
+            setScaleSliderFromMouse(DragMode.DEV_OVERLAY_SCALE, toUiX(mouseX));
             return;
         }
         if (dragMode == DragMode.HUD_EDIT || dragMode == DragMode.DEV_OVERLAY_EDIT) {
@@ -3042,16 +3155,19 @@ public class PanelGui extends GuiScreen {
         return new SliderGeometry(trackX, y + 10, trackWidth, valueX, minusX, plusX, y - 2);
     }
 
-    private void setSliderFromMouse(boolean contentSlider, int logicalMouseX) {
+    private void setScaleSliderFromMouse(DragMode scaleDragMode, int logicalMouseX) {
         int displayY = getLiveDisplayCardY(getViewportWidth());
-        int sliderY = contentSlider ? displayY + 180 : displayY + 202;
+        int sliderY = scaleDragMode == DragMode.CONTENT_SCALE ? displayY + 180
+            : scaleDragMode == DragMode.HUD_SCALE ? displayY + 202 : displayY + 224;
         SliderGeometry geometry = getSliderGeometry(getViewportX() + 14, sliderY, getViewportWidth() - 28);
         int clamped = clamp(logicalMouseX - geometry.trackX, 0, geometry.trackWidth);
         float normalized = clamped / (float) Math.max(1, geometry.trackWidth);
-        if (contentSlider) {
+        if (scaleDragMode == DragMode.CONTENT_SCALE) {
             config.setContentScale(MIN_SCALE + (MAX_SCALE - MIN_SCALE) * normalized);
-        } else {
+        } else if (scaleDragMode == DragMode.HUD_SCALE) {
             config.setHudScale(MIN_HUD_SCALE + (MAX_HUD_SCALE - MIN_HUD_SCALE) * normalized);
+        } else {
+            config.setDevOverlayScale(MIN_HUD_SCALE + (MAX_HUD_SCALE - MIN_HUD_SCALE) * normalized);
         }
     }
 
@@ -3543,23 +3659,29 @@ public class PanelGui extends GuiScreen {
     }
 
     private void ensurePanelPosition() {
-        if (config.getPanelX() == 0 && config.getPanelY() == 0) {
+        if (getPanelScreenX() == 0 && getPanelScreenY() == 0) {
             centerPanel();
         }
     }
 
     private void centerPanel() {
-        config.setPanelX(Math.max(8, (width - getEffectivePanelWidth()) / 2));
-        config.setPanelY(Math.max(16, (height - getEffectivePanelHeight()) / 3));
+        setPanelScreenX(Math.max(8, (width - getEffectivePanelWidth()) / 2));
+        setPanelScreenY(Math.max(16, (height - getEffectivePanelHeight()) / 3));
     }
 
     private void clampPanelToScreen() {
-        config.setPanelWidth(clamp(config.getPanelWidth(), UiTheme.MIN_PANEL_WIDTH, Math.max(UiTheme.MIN_PANEL_WIDTH, width - 8)));
-        config.setPanelHeight(clamp(config.getPanelHeight(), UiTheme.MIN_PANEL_HEIGHT, Math.max(UiTheme.MIN_PANEL_HEIGHT, height - 8)));
+        int clampedWidth = clamp(getEffectivePanelWidth(),
+            Math.max(160, scaleBaseUiSize(UiTheme.MIN_PANEL_WIDTH)),
+            Math.max(Math.max(160, scaleBaseUiSize(UiTheme.MIN_PANEL_WIDTH)), width - 8));
+        int clampedHeight = clamp(getEffectivePanelHeight(),
+            Math.max(130, scaleBaseUiSize(UiTheme.MIN_PANEL_HEIGHT)),
+            Math.max(Math.max(130, scaleBaseUiSize(UiTheme.MIN_PANEL_HEIGHT)), height - 8));
+        setEffectivePanelSize(clampedWidth, clampedHeight);
         config.setContentScale(clamp(config.getContentScale(), MIN_SCALE, MAX_SCALE));
         config.setHudScale(clamp(config.getHudScale(), MIN_HUD_SCALE, MAX_HUD_SCALE));
-        config.setPanelX(clamp(config.getPanelX(), 0, Math.max(0, width - getEffectivePanelWidth())));
-        config.setPanelY(clamp(config.getPanelY(), 0, Math.max(0, height - getEffectivePanelHeight())));
+        config.setDevOverlayScale(clamp(config.getDevOverlayScale(), MIN_HUD_SCALE, MAX_HUD_SCALE));
+        setPanelScreenX(clamp(getPanelScreenX(), 0, Math.max(0, width - getEffectivePanelWidth())));
+        setPanelScreenY(clamp(getPanelScreenY(), 0, Math.max(0, height - getEffectivePanelHeight())));
     }
 
     private void clampScroll(int tab) {
@@ -3568,15 +3690,17 @@ public class PanelGui extends GuiScreen {
     }
 
     private float getContentScale() {
-        return config.getContentScale();
+        return config.getContentScale() * getUiScaleCompensation();
     }
 
     private int getEffectivePanelWidth() {
-        return Math.max(320, Math.min(config.getPanelWidth(), Math.max(320, width - 8)));
+        return Math.max(scaleBaseUiSize(UiTheme.MIN_PANEL_WIDTH),
+            Math.min(scaleBaseUiSize(config.getPanelWidth()), Math.max(scaleBaseUiSize(UiTheme.MIN_PANEL_WIDTH), width - 8)));
     }
 
     private int getEffectivePanelHeight() {
-        return Math.max(260, Math.min(config.getPanelHeight(), Math.max(260, height - 8)));
+        return Math.max(scaleBaseUiSize(UiTheme.MIN_PANEL_HEIGHT),
+            Math.min(scaleBaseUiSize(config.getPanelHeight()), Math.max(scaleBaseUiSize(UiTheme.MIN_PANEL_HEIGHT), height - 8)));
     }
 
     private int getUiWidth() {
@@ -3604,11 +3728,11 @@ public class PanelGui extends GuiScreen {
     }
 
     private int toUiX(int mouseX) {
-        return (int) Math.floor((mouseX - config.getPanelX()) / getContentScale());
+        return (int) Math.floor((mouseX - getPanelScreenX()) / getContentScale());
     }
 
     private int toUiY(int mouseY) {
-        return (int) Math.floor((mouseY - config.getPanelY()) / getContentScale());
+        return (int) Math.floor((mouseY - getPanelScreenY()) / getContentScale());
     }
 
     private int toContentMouseX(int uiMouseX) {
@@ -3620,16 +3744,53 @@ public class PanelGui extends GuiScreen {
     }
 
     private boolean isInsidePanel(int mouseX, int mouseY) {
-        return isInside(mouseX, mouseY, config.getPanelX(), config.getPanelY(),
+        return isInside(mouseX, mouseY, getPanelScreenX(), getPanelScreenY(),
             getEffectivePanelWidth(), getEffectivePanelHeight());
     }
 
     private boolean isInsideScaledRect(int mouseX, int mouseY, int uiX, int uiY, int uiWidth, int uiHeight) {
-        int rawX = config.getPanelX() + Math.round(uiX * getContentScale());
-        int rawY = config.getPanelY() + Math.round(uiY * getContentScale());
+        int rawX = getPanelScreenX() + Math.round(uiX * getContentScale());
+        int rawY = getPanelScreenY() + Math.round(uiY * getContentScale());
         int rawWidth = Math.round(uiWidth * getContentScale());
         int rawHeight = Math.round(uiHeight * getContentScale());
         return isInside(mouseX, mouseY, rawX, rawY, rawWidth, rawHeight);
+    }
+
+    private int getPanelScreenX() {
+        return scaleBaseUiCoordinate(config.getPanelX());
+    }
+
+    private int getPanelScreenY() {
+        return scaleBaseUiCoordinate(config.getPanelY());
+    }
+
+    private void setPanelScreenX(int screenX) {
+        config.setPanelX(unscaleBaseUiCoordinate(screenX));
+    }
+
+    private void setPanelScreenY(int screenY) {
+        config.setPanelY(unscaleBaseUiCoordinate(screenY));
+    }
+
+    private void setEffectivePanelSize(int screenWidth, int screenHeight) {
+        config.setPanelWidth(Math.max(UiTheme.MIN_PANEL_WIDTH, unscaleBaseUiCoordinate(screenWidth)));
+        config.setPanelHeight(Math.max(UiTheme.MIN_PANEL_HEIGHT, unscaleBaseUiCoordinate(screenHeight)));
+    }
+
+    private int scaleBaseUiCoordinate(int baseValue) {
+        return LiveHudRenderer.scaleBaseUiCoordinate(mc, baseValue);
+    }
+
+    private int unscaleBaseUiCoordinate(int screenValue) {
+        return LiveHudRenderer.unscaleBaseUiCoordinate(mc, screenValue);
+    }
+
+    private int scaleBaseUiSize(int baseSize) {
+        return Math.max(1, scaleBaseUiCoordinate(baseSize));
+    }
+
+    private float getUiScaleCompensation() {
+        return LiveHudRenderer.getUiScaleCompensation(mc);
     }
 
     private boolean isToggleHit(int mouseX, int mouseY, int x, int y, int width) {

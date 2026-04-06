@@ -122,6 +122,11 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
         drawCenteredString(fontRendererObj,
             "Preset hotkeys are edited inside the in-game panel Keybinds section.",
             width / 2, 60, 0x9FA7B3);
+        if (config != null && !config.isAutoDetectAvailable()) {
+            drawCenteredString(fontRendererObj,
+                "Auto Detect is hidden in this release. Guided is the supported live mode.",
+                width / 2, 72, 0x9FA7B3);
+        }
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
@@ -342,7 +347,9 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
     }
 
     private ModConfig.CoachingMode cycleCoachingMode(ModConfig.CoachingMode current, boolean reverse) {
-        ModConfig.CoachingMode[] modes = ModConfig.CoachingMode.values();
+        ModConfig.CoachingMode[] modes = config != null && !config.isAutoDetectAvailable()
+            ? new ModConfig.CoachingMode[] {ModConfig.CoachingMode.OFF, ModConfig.CoachingMode.GUIDED}
+            : ModConfig.CoachingMode.values();
         for (int i = 0; i < modes.length; i++) {
             if (modes[i] == current) {
                 int next = reverse ? (i - 1 + modes.length) % modes.length : (i + 1) % modes.length;

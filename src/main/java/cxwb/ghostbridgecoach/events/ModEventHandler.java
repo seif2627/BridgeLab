@@ -16,8 +16,11 @@ import cxwb.ghostbridgecoach.features.DetectionEngine.PlacementEvent;
 import cxwb.ghostbridgecoach.features.PracticeHelper;
 import cxwb.ghostbridgecoach.features.SessionRecorder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.storage.ISaveHandler;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -31,6 +34,8 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 public class ModEventHandler {
 
     private static final Logger LOGGER = LogManager.getLogger("GhostBridgeCoach");
+    private static final long CUE_SOUND_COOLDOWN_MS = 120L;
+    private static final ResourceLocation CUE_SOUND = new ResourceLocation("note.pling");
     private final Minecraft mc;
     private final DetectionEngine engine;
     private final SessionRecorder recorder;
@@ -41,7 +46,9 @@ public class ModEventHandler {
     private final PracticeHelper practiceHelper;
 
     private long tickCounter;
+    private long lastCueSoundMs;
     private boolean previousUseItemDown;
+    private boolean previousCoachReady;
     private String lastWorldKey = "";
 
     public ModEventHandler(DetectionEngine engine, SessionRecorder recorder, DevRecorder devRecorder,
@@ -103,6 +110,8 @@ public class ModEventHandler {
                 LOGGER.info("GhostBridgeCoach guided auto return {}", autoReturnSuccess ? "completed" : "failed");
             }
         }
+
+        syncCueSound(System.currentTimeMillis());
 
         if (config.isDeveloperModeEnabled() && devRecorder.isRecording()) {
             devRecorder.recordTick(tickCounter, useItemPressedEdge);
@@ -213,22 +222,33 @@ public class ModEventHandler {
         String[] lines = buildDevOverlayLines(snapshot);
         int padding = 6;
         int lineHeight = mc.fontRendererObj.FONT_HEIGHT + 2;
-        LiveHudRenderer.HudBounds bounds = getDevOverlayBounds();
-
-        Gui.drawRect(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height, theme.cardFill);
-        Gui.drawRect(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + 1, theme.cardBorder);
-        Gui.drawRect(bounds.x, bounds.y + bounds.height - 1, bounds.x + bounds.width, bounds.y + bounds.height, theme.cardBorder);
-        Gui.drawRect(bounds.x, bounds.y, bounds.x + 1, bounds.y + bounds.height, theme.cardBorder);
-        Gui.drawRect(bounds.x + bounds.width - 1, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height, theme.cardBorder);
-
-        for (int index = 0; index < lines.length; index++) {
-            mc.fontRendererObj.drawString(lines[index], bounds.x + padding, bounds.y + padding + index * lineHeight, theme.text);
+        int rawWidth = 0;
+        for (String line : lines) {
+            rawWidth = Math.max(rawWidth, mc.fontRendererObj.getStringWidth(line));
         }
+        int rawHeight = lines.length * lineHeight + padding * 2 - 2;
+        LiveHudRenderer.HudBounds bounds = getDevOverlayBounds();
+        float overlayScale = LiveHudRenderer.getDevOverlayRenderScale(mc, config);
+
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(bounds.x, bounds.y, 0.0F);
+        GlStateManager.scale(overlayScale, overlayScale, 1.0F);
+        Gui.drawRect(0, 0, rawWidth + padding * 2, rawHeight, theme.cardFill);
+        Gui.drawRect(0, 0, rawWidth + padding * 2, 1, theme.cardBorder);
+        Gui.drawRect(0, rawHeight - 1, rawWidth + padding * 2, rawHeight, theme.cardBorder);
+        Gui.drawRect(0, 0, 1, rawHeight, theme.cardBorder);
+        Gui.drawRect(rawWidth + padding * 2 - 1, 0, rawWidth + padding * 2, rawHeight, theme.cardBorder);
+        for (int index = 0; index < lines.length; index++) {
+            mc.fontRendererObj.drawString(lines[index], padding, padding + index * lineHeight, theme.text);
+        }
+        GlStateManager.popMatrix();
     }
 
     public LiveHudRenderer.HudBounds getDevOverlayBounds() {
         if (mc.fontRendererObj == null) {
-            return new LiveHudRenderer.HudBounds(config.getDevOverlayX(), config.getDevOverlayY(), 0, 0);
+            int x = LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getDevOverlayX());
+            int y = LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getDevOverlayY());
+            return new LiveHudRenderer.HudBounds(x, y, 0, 0);
         }
         String[] lines = buildDevOverlayLines(engine.getLastDebugSnapshot());
         int boxWidth = 0;
@@ -238,13 +258,19 @@ public class ModEventHandler {
 
         int padding = 6;
         int lineHeight = mc.fontRendererObj.FONT_HEIGHT + 2;
-        int height = lines.length * lineHeight + padding * 2 - 2;
-        int width = boxWidth + padding * 2;
+        int rawHeight = lines.length * lineHeight + padding * 2 - 2;
+        int rawWidth = boxWidth + padding * 2;
+        float overlayScale = LiveHudRenderer.getDevOverlayRenderScale(mc, config);
         ScaledResolution resolution = new ScaledResolution(mc);
         int screenWidth = resolution.getScaledWidth();
         int screenHeight = resolution.getScaledHeight();
-        int x = Math.max(8, Math.min(config.getDevOverlayX(), screenWidth - width - 8));
-        int y = Math.max(8, Math.min(config.getDevOverlayY(), screenHeight - height - 8));
+        int width = Math.round(rawWidth * overlayScale);
+        int height = Math.round(rawHeight * overlayScale);
+        int margin = Math.max(8, LiveHudRenderer.scaleBaseUiCoordinate(mc, 8));
+        int x = Math.max(margin, Math.min(LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getDevOverlayX()),
+            screenWidth - width - margin));
+        int y = Math.max(margin, Math.min(LiveHudRenderer.scaleBaseUiCoordinate(mc, config.getDevOverlayY()),
+            screenHeight - height - margin));
         return new LiveHudRenderer.HudBounds(x, y, width, height);
     }
 
@@ -311,6 +337,8 @@ public class ModEventHandler {
 
     private void handleWorldContextChanged(String previousWorldKey, String nextWorldKey) {
         previousUseItemDown = false;
+        previousCoachReady = false;
+        lastCueSoundMs = 0L;
         tickCounter = 0L;
         engine.reset();
         recorder.resetWorldRuntimeState(nextWorldKey.isEmpty()
@@ -323,5 +351,19 @@ public class ModEventHandler {
         if (config.isDebugLoggingEnabled() && !previousWorldKey.equals(nextWorldKey)) {
             LOGGER.info("GhostBridgeCoach world context changed: {} -> {}", previousWorldKey, nextWorldKey);
         }
+    }
+
+    private void syncCueSound(long now) {
+        boolean ready = config.isCueSoundEnabled()
+            && mc.currentScreen == null
+            && engine.getCoachPlan() != null
+            && engine.getCoachPlan().isActive()
+            && engine.isCoachReady();
+        if (ready && !previousCoachReady && now - lastCueSoundMs >= CUE_SOUND_COOLDOWN_MS
+            && mc.getSoundHandler() != null) {
+            mc.getSoundHandler().playSound(PositionedSoundRecord.create(CUE_SOUND, 1.12F));
+            lastCueSoundMs = now;
+        }
+        previousCoachReady = ready;
     }
 }
