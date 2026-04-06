@@ -76,8 +76,11 @@ public class DetectionEngine {
     private static final double GUIDED_PLATFORM_RENDER_DISTANCE_SQ = 196.0D;
     private static final long GUIDED_PROGRESS_STALE_MS = 900L;
     private static final double GUIDED_SEQUENCE_CONTEXT_DISTANCE_SQ = 20.25D;
-    private static final int GUIDED_NORMAL_PREVIEW_BLOCKS = 3;
+    private static final int GUIDED_STRAIGHT_NORMAL_PREVIEW_BLOCKS = 3;
+    private static final int GUIDED_DIAGONAL_NORMAL_PREVIEW_BLOCKS = 2;
     private static final int GUIDED_JUMP_TRANSITION_BLOCKS = 3;
+    private static final int GUIDED_PRACTICE_RESET_HORIZONTAL_RADIUS = 8;
+    private static final int GUIDED_PRACTICE_RESET_VERTICAL_RADIUS = 4;
     private static final long GUIDED_AUTO_RETURN_COOLDOWN_MS = 1800L;
     private static final double GUIDED_AUTO_RETURN_Y_DROP = 6.0D;
     private static final double GUIDED_AUTO_RETURN_EARLY_Y_DROP = 2.5D;
@@ -2196,9 +2199,12 @@ public class DetectionEngine {
     private GuidedSequenceStep createGuidedNormalSequence(BlockPos laneOrigin, BlockPos anchor,
                                                           SpeedBridgePatterns.Direction direction) {
         boolean startWithXAxis = shouldStartDiagonalStepWithXAxis(laneOrigin, anchor, direction);
+        int previewCount = direction != null && direction.isDiagonal()
+            ? GUIDED_DIAGONAL_NORMAL_PREVIEW_BLOCKS
+            : GUIDED_STRAIGHT_NORMAL_PREVIEW_BLOCKS;
         List<BlockPos> targets = direction.isDiagonal()
-            ? createDiagonalPath(anchor, direction.getStepDx(), direction.getStepDz(), GUIDED_NORMAL_PREVIEW_BLOCKS, 0, startWithXAxis)
-            : createStraightPath(anchor, direction.getStepDx(), direction.getStepDz(), GUIDED_NORMAL_PREVIEW_BLOCKS, 0);
+            ? createDiagonalPath(anchor, direction.getStepDx(), direction.getStepDz(), previewCount, 0, startWithXAxis)
+            : createStraightPath(anchor, direction.getStepDx(), direction.getStepDz(), previewCount, 0);
         BlockPos nextAnchor = targets.isEmpty() ? anchor : targets.get(targets.size() - 1);
         return new GuidedSequenceStep(targets, nextAnchor);
     }
@@ -2210,18 +2216,19 @@ public class DetectionEngine {
         int stepX = direction.getStepDx();
         int stepZ = direction.getStepDz();
         boolean startWithXAxis = shouldStartDiagonalStepWithXAxis(laneOrigin, anchor, direction);
+        int flatBlocksBeforeJump = getGuidedJumpPreviewCount(laneOrigin, anchor, direction, horizontalBlocksBeforeJump);
 
         if (direction.isDiagonal()) {
-            List<BlockPos> horizontalTargets = createDiagonalPath(anchor, stepX, stepZ, horizontalBlocksBeforeJump, 0, startWithXAxis);
+            List<BlockPos> horizontalTargets = createDiagonalPath(anchor, stepX, stepZ, flatBlocksBeforeJump, 0, startWithXAxis);
             targets.addAll(horizontalTargets);
 
             BlockPos transitionBase = horizontalTargets.isEmpty() ? anchor : horizontalTargets.get(horizontalTargets.size() - 1);
             targets.add(offsetBlock(transitionBase, 0, 1, 0));
-            boolean nextAxisIsX = computeNextDiagonalStartWithXAxis(startWithXAxis, horizontalBlocksBeforeJump);
+            boolean nextAxisIsX = computeNextDiagonalStartWithXAxis(startWithXAxis, flatBlocksBeforeJump);
             targets.add(offsetBlock(transitionBase, nextAxisIsX ? stepX : 0, 1, nextAxisIsX ? 0 : stepZ));
             targets.add(offsetBlock(transitionBase, stepX, 1, stepZ));
         } else {
-            List<BlockPos> horizontalTargets = createStraightPath(anchor, stepX, stepZ, horizontalBlocksBeforeJump, 0);
+            List<BlockPos> horizontalTargets = createStraightPath(anchor, stepX, stepZ, flatBlocksBeforeJump, 0);
             targets.addAll(horizontalTargets);
 
             BlockPos transitionBase = horizontalTargets.isEmpty() ? anchor : horizontalTargets.get(horizontalTargets.size() - 1);
@@ -2276,23 +2283,49 @@ public class DetectionEngine {
         return stepsConsumed % 2 == 0 ? startWithXAxis : !startWithXAxis;
     }
 
+    private int getGuidedJumpPreviewCount(BlockPos laneOrigin, BlockPos anchor,
+                                          SpeedBridgePatterns.Direction direction,
+                                          int configuredBlocksBeforeJump) {
+        int flatBlocksBeforeJump = Math.max(0, configuredBlocksBeforeJump);
+        if (laneOrigin == null || anchor == null || direction == null || laneOrigin.equals(anchor)) {
+            return flatBlocksBeforeJump;
+        }
+
+        int carryCount = direction.isDiagonal()
+            ? GUIDED_DIAGONAL_NORMAL_PREVIEW_BLOCKS
+            : GUIDED_JUMP_TRANSITION_BLOCKS;
+        return Math.max(0, flatBlocksBeforeJump - carryCount);
+    }
+
     private BlockPos offsetBlock(BlockPos anchor, int xOffset, int yOffset, int zOffset) {
         return new BlockPos(anchor.getX() + xOffset, anchor.getY() + yOffset, anchor.getZ() + zOffset);
     }
 
     private void recordGuidedPracticePlacement(BlockPos placedPos) {
-        if (placedPos == null
-            || config.getCoachingMode() != ModConfig.CoachingMode.GUIDED
-            || guidedLockedDirection == null) {
+        if (placedPos == null || config.getCoachingMode() != ModConfig.CoachingMode.GUIDED) {
             return;
         }
 
         BlockPos startAnchor = getGuidedStartAnchor();
-        if (startAnchor == null || !matchesGuidedPracticeLane(startAnchor, placedPos, guidedLockedDirection)) {
+        if (startAnchor == null) {
+            return;
+        }
+
+        boolean inTrackedLane = guidedLockedDirection != null
+            && matchesGuidedPracticeLane(startAnchor, placedPos, guidedLockedDirection);
+        if (!inTrackedLane && !isWithinGuidedPracticeResetArea(startAnchor, placedPos)) {
             return;
         }
 
         guidedPracticePlacedBlocks.add(new BlockPos(placedPos));
+    }
+
+    private boolean isWithinGuidedPracticeResetArea(BlockPos startAnchor, BlockPos placedPos) {
+        return startAnchor != null
+            && placedPos != null
+            && Math.abs(placedPos.getX() - startAnchor.getX()) <= GUIDED_PRACTICE_RESET_HORIZONTAL_RADIUS
+            && Math.abs(placedPos.getZ() - startAnchor.getZ()) <= GUIDED_PRACTICE_RESET_HORIZONTAL_RADIUS
+            && Math.abs(placedPos.getY() - startAnchor.getY()) <= GUIDED_PRACTICE_RESET_VERTICAL_RADIUS;
     }
 
     private void updateGuidedAutoReturnState(long now) {
@@ -2681,12 +2714,12 @@ public class DetectionEngine {
         }
 
         if (lastCoachPlan == null || !lastCoachPlan.isActive() || currentState == BridgingState.IDLE) {
-            return "Auto Detect is waiting for a stable bridge pattern.";
+            return "Auto Detect experimental: waiting for a stable bridge pattern.";
         }
         if (isCoachReady(now)) {
             return "Go: " + lastCoachPlan.summary;
         }
-        return "Hold: " + lastCoachPlan.summary;
+        return "Hold: Auto Detect experimental. " + lastCoachPlan.summary;
     }
 
     public String getCoachTargetText() {

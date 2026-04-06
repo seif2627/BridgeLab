@@ -61,6 +61,10 @@ public class PanelGui extends GuiScreen {
     private static final int LIVE_REVIEW_CHART_HEIGHT = 56;
     private static final int REVIEW_CHART_HEIGHT = 60;
     private static final int MODAL_WIDTH = 340;
+    private static final int PRACTICE_TOOL_COLUMNS = 3;
+    private static final int PRACTICE_TOOL_BUTTON_HEIGHT = 20;
+    private static final int PRACTICE_TOOL_BUTTON_GAP = 6;
+    private static final int PRACTICE_TOOL_BUTTON_TOP = 28;
     private static final float MIN_SCALE = 0.75F;
     private static final float MAX_SCALE = 1.50F;
     private static final float MIN_HUD_SCALE = 0.75F;
@@ -561,16 +565,26 @@ public class PanelGui extends GuiScreen {
         drawTrainingModeCard(theme, x, cursorY, width, mouseX, mouseY);
         cursorY += getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
 
+        int toolButtonWidth = getPracticeToolButtonWidth(width);
         drawCard(theme, x, cursorY, width, 146, "Quick World Tools");
-        drawButton(theme, x + 14, cursorY + 28, 86, 20, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
-        drawButton(theme, x + 106, cursorY + 28, 64, 20, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 176, cursorY + 28, 76, 20, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 258, cursorY + 28, 80, 20, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 14, cursorY + 54, 86, 20, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 106, cursorY + 54, 96, 20, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 208, cursorY + 54, 84, 20, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 298, cursorY + 54, 92, 20, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
-        drawButton(theme, x + 14, cursorY + 80, 110, 20, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
+        drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
+        drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
         drawWrappedText("Singleplayer only. Mark Start updates respawn and clears tracked drill blocks. Reset Drill clears the current guided practice lane and sends you back to start.",
             x + 14, cursorY + 108, width - 28, theme.muted);
         cursorY += 146 + UiTheme.SECTION_GAP;
@@ -701,16 +715,26 @@ public class PanelGui extends GuiScreen {
             x + 14, cursorY + 74, width - 28, theme.muted);
         cursorY += settingsCardHeight + UiTheme.SECTION_GAP;
 
+        int toolButtonWidth = getPracticeToolButtonWidth(width);
         drawCard(theme, x, cursorY, width, 146, "Practice Setup");
-        drawButton(theme, x + 14, cursorY + 28, 86, 20, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
-        drawButton(theme, x + 106, cursorY + 28, 64, 20, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 176, cursorY + 28, 76, 20, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 258, cursorY + 28, 80, 20, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 14, cursorY + 54, 86, 20, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 106, cursorY + 54, 96, 20, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 208, cursorY + 54, 84, 20, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        drawButton(theme, x + 298, cursorY + 54, 92, 20, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
-        drawButton(theme, x + 14, cursorY + 80, 110, 20, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
+        drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Peaceful", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Give Blocks", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
+        drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
         drawWrappedText("Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear. Reset Drill clears tracked practice blocks tied to this anchor.",
             x + 14, cursorY + 108, width - 28, theme.muted);
         cursorY += 146 + UiTheme.SECTION_GAP;
@@ -738,7 +762,7 @@ public class PanelGui extends GuiScreen {
             return engine.getCoachStatusText();
         }
         if (config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT) {
-            return "Auto Detect keeps the existing classifier active and only shows ghosts once a stable practice pattern is recognized.";
+            return "Auto Detect experimental / not ready yet. It still relies on the old classifier path and may misread live practice.";
         }
         return "Off hides ghost blocks. Switch to Guided to lock a speed drill or Auto Detect to keep the passive classifier path.";
     }
@@ -801,8 +825,23 @@ public class PanelGui extends GuiScreen {
             noteY = y + 96;
         }
 
-        drawWrappedText(getTrainingModeStatusText(), x + 14, noteY, innerWidth,
-            config.getCoachingMode() == ModConfig.CoachingMode.OFF ? theme.muted : theme.text);
+        int noteColor = config.getCoachingMode() == ModConfig.CoachingMode.OFF
+            ? theme.muted
+            : config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT ? theme.warning : theme.text;
+        drawWrappedText(getTrainingModeStatusText(), x + 14, noteY, innerWidth, noteColor);
+    }
+
+    private int getPracticeToolButtonWidth(int width) {
+        int innerWidth = width - 28;
+        return (innerWidth - PRACTICE_TOOL_BUTTON_GAP * (PRACTICE_TOOL_COLUMNS - 1)) / PRACTICE_TOOL_COLUMNS;
+    }
+
+    private int getPracticeToolButtonX(int width, int column) {
+        return 14 + column * (getPracticeToolButtonWidth(width) + PRACTICE_TOOL_BUTTON_GAP);
+    }
+
+    private int getPracticeToolButtonY(int row) {
+        return PRACTICE_TOOL_BUTTON_TOP + row * (PRACTICE_TOOL_BUTTON_HEIGHT + PRACTICE_TOOL_BUTTON_GAP);
     }
 
     private boolean handleTrainingModeCardClick(int mouseX, int mouseY, int cardY, int width) {
@@ -1381,23 +1420,33 @@ public class PanelGui extends GuiScreen {
             return;
         }
 
-        if (isInside(mouseX, mouseY, 14, toolsY + 28, 86, 20)) {
+        int toolButtonWidth = getPracticeToolButtonWidth(width);
+        if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(0),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.applyPracticeWorldSetup());
-        } else if (isInside(mouseX, mouseY, 106, toolsY + 28, 64, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(0),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.setTimeDay());
-        } else if (isInside(mouseX, mouseY, 176, toolsY + 28, 76, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(0),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.clearWeather());
-        } else if (isInside(mouseX, mouseY, 258, toolsY + 28, 80, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(1),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.setPeaceful());
-        } else if (isInside(mouseX, mouseY, 14, toolsY + 54, 86, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(1),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.giveBlocks());
-        } else if (isInside(mouseX, mouseY, 106, toolsY + 54, 96, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(1),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.refillHotbarBlocks());
-        } else if (isInside(mouseX, mouseY, 208, toolsY + 54, 84, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(2),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.markStartPoint());
-        } else if (isInside(mouseX, mouseY, 298, toolsY + 54, 92, 20) && config.hasMarkedStartPoint()) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(2),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
             practiceHelper.showResult(practiceHelper.resetToMarkedStart());
-        } else if (isInside(mouseX, mouseY, 14, toolsY + 80, 110, 20) && config.hasMarkedStartPoint()) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(2),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
             practiceHelper.showResult(practiceHelper.resetGuidedDrill());
         }
     }
@@ -1431,23 +1480,33 @@ public class PanelGui extends GuiScreen {
             return;
         }
 
-        if (isInside(mouseX, mouseY, 14, toolsY + 28, 86, 20)) {
+        int toolButtonWidth = getPracticeToolButtonWidth(width);
+        if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(0),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.applyPracticeWorldSetup());
-        } else if (isInside(mouseX, mouseY, 106, toolsY + 28, 64, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(0),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.setTimeDay());
-        } else if (isInside(mouseX, mouseY, 176, toolsY + 28, 76, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(0),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.clearWeather());
-        } else if (isInside(mouseX, mouseY, 258, toolsY + 28, 80, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(1),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.setPeaceful());
-        } else if (isInside(mouseX, mouseY, 14, toolsY + 54, 86, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(1),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.giveBlocks());
-        } else if (isInside(mouseX, mouseY, 106, toolsY + 54, 96, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(1),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.refillHotbarBlocks());
-        } else if (isInside(mouseX, mouseY, 208, toolsY + 54, 84, 20)) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(2),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.markStartPoint());
-        } else if (isInside(mouseX, mouseY, 298, toolsY + 54, 92, 20) && config.hasMarkedStartPoint()) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(2),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
             practiceHelper.showResult(practiceHelper.resetToMarkedStart());
-        } else if (isInside(mouseX, mouseY, 14, toolsY + 80, 110, 20) && config.hasMarkedStartPoint()) {
+        } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(2),
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
             practiceHelper.showResult(practiceHelper.resetGuidedDrill());
         }
     }
