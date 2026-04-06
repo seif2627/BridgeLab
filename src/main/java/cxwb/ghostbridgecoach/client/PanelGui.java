@@ -558,6 +558,9 @@ public class PanelGui extends GuiScreen {
         drawScalePreviewCard(theme, x, cursorY, width);
         cursorY += getLivePreviewCardHeight(width) + UiTheme.SECTION_GAP;
 
+        drawTrainingModeCard(theme, x, cursorY, width, mouseX, mouseY);
+        cursorY += getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
+
         drawCard(theme, x, cursorY, width, 120, "Quick World Tools");
         drawButton(theme, x + 14, cursorY + 28, 86, 20, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
         drawButton(theme, x + 106, cursorY + 28, 64, 20, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
@@ -666,14 +669,14 @@ public class PanelGui extends GuiScreen {
         int coachBodyHeight = getWrappedHeight(coachStatus, width - 28)
             + getWrappedHeight(coachTarget, width - 28)
             + getWrappedHeight(coachLegend, width - 28);
-        int coachCardHeight = Math.max(138, 78 + coachBodyHeight);
+        int coachCardHeight = Math.max(150, 78 + coachBodyHeight);
 
         drawCard(theme, x, cursorY, width, coachCardHeight, "Live Coach");
-        drawStatPair(theme, x + 14, cursorY + 30, width - 28, "Detected",
-            DetectionEngine.getStateDisplayName(engine.getState()), getStateColor(theme, engine.getState()));
+        drawStatPair(theme, x + 14, cursorY + 30, width - 28, "Mode",
+            config.getCoachingMode().getDisplayName(), theme.text);
         drawStatPair(theme, x + 14, cursorY + 46, width - 28, "Guide", engine.getCoachPatternText(), theme.text);
-        drawStatPair(theme, x + 14, cursorY + 62, width - 28, "Timing",
-            engine.isCoachReady() ? "Ready" : "Hold", engine.isCoachReady() ? theme.success : theme.warning);
+        drawStatPair(theme, x + 14, cursorY + 62, width - 28, "Visible",
+            DetectionEngine.getStateDisplayName(engine.getState()), getStateColor(theme, engine.getState()));
         int coachTextY = cursorY + 82;
         drawWrappedText(coachStatus, x + 14, coachTextY, width - 28, theme.text);
         coachTextY += getWrappedHeight(coachStatus, width - 28) + 6;
@@ -682,18 +685,19 @@ public class PanelGui extends GuiScreen {
         drawWrappedText(coachLegend, x + 14, coachTextY, width - 28, theme.muted);
         cursorY += coachCardHeight + UiTheme.SECTION_GAP;
 
+        drawTrainingModeCard(theme, x, cursorY, width, mouseX, mouseY);
+        cursorY += getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
+
         int settingsHintHeight = getWrappedHeight(
             "Theme stays in the header. Enable Developer Mode only when you want review, compare, and debug tools.",
             width - 28);
-        int settingsCardHeight = Math.max(132, 104 + settingsHintHeight);
+        int settingsCardHeight = Math.max(112, 74 + settingsHintHeight);
         drawCard(theme, x, cursorY, width, settingsCardHeight, "Player Settings");
         drawToggle(theme, x + 14, cursorY + 30, width - 28, "HUD Overlay", config.isHudEnabled(), mouseX, mouseY);
-        drawToggle(theme, x + 14, cursorY + 50, width - 28, "Guided Ghost Block", config.isGuidedModeEnabled(), mouseX, mouseY);
-        drawToggle(theme, x + 14, cursorY + 70, width - 28, "Cue Sound", config.isCueSoundEnabled(), mouseX, mouseY);
-        drawToggle(theme, x + 14, cursorY + 90, width - 28, "Developer Mode", config.isDeveloperModeEnabled(), mouseX, mouseY);
+        drawToggle(theme, x + 14, cursorY + 50, width - 28, "Developer Mode", config.isDeveloperModeEnabled(), mouseX, mouseY);
         drawWrappedText(
             "Theme stays in the header. Enable Developer Mode only when you want review, compare, and debug tools.",
-            x + 14, cursorY + 112, width - 28, theme.muted);
+            x + 14, cursorY + 74, width - 28, theme.muted);
         cursorY += settingsCardHeight + UiTheme.SECTION_GAP;
 
         drawCard(theme, x, cursorY, width, 120, "Practice Setup");
@@ -705,7 +709,7 @@ public class PanelGui extends GuiScreen {
         drawButton(theme, x + 106, cursorY + 54, 96, 20, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 208, cursorY + 54, 84, 20, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 298, cursorY + 54, 92, 20, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
-        drawWrappedText("Singleplayer only. Use Mark Start to make practice resets and recovery easier.",
+        drawWrappedText("Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear.",
             x + 14, cursorY + 82, width - 28, theme.muted);
         cursorY += 120 + UiTheme.SECTION_GAP;
 
@@ -718,6 +722,123 @@ public class PanelGui extends GuiScreen {
         cursorY += sessionIntroHeight;
 
         return cursorY - startY;
+    }
+
+    private int getTrainingModeCardHeight(int width) {
+        String note = getTrainingModeStatusText();
+        int noteY = config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 162 : 96;
+        return Math.max(config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 198 : 132,
+            noteY + getWrappedHeight(note, width - 28) + 14);
+    }
+
+    private String getTrainingModeStatusText() {
+        if (config.getCoachingMode() == ModConfig.CoachingMode.GUIDED) {
+            return engine.getCoachStatusText();
+        }
+        if (config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT) {
+            return "Auto Detect keeps the existing classifier active and only shows ghosts once a stable practice pattern is recognized.";
+        }
+        return "Off hides ghost blocks. Switch to Guided to lock a speed drill or Auto Detect to keep the passive classifier path.";
+    }
+
+    private void drawTrainingModeCard(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
+        int height = getTrainingModeCardHeight(width);
+        int innerWidth = width - 28;
+        int modeGap = 4;
+        int modeWidth = (innerWidth - modeGap * 2) / 3;
+        int modeY = y + 28;
+        int cueY = y + 54;
+        int startY = y + 76;
+
+        drawCard(theme, x, y, width, height, "Training Mode");
+        drawButton(theme, x + 14, modeY, modeWidth, 20, "Off",
+            config.getCoachingMode() == ModConfig.CoachingMode.OFF ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+            mouseX, mouseY, true);
+        drawButton(theme, x + 14 + modeWidth + modeGap, modeY, modeWidth, 20, "Auto Detect",
+            config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+            mouseX, mouseY, true);
+        drawButton(theme, x + 14 + (modeWidth + modeGap) * 2, modeY, modeWidth, 20, "Guided",
+            config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+            mouseX, mouseY, true);
+        drawToggle(theme, x + 14, cueY, innerWidth, "Cue Sound", config.isCueSoundEnabled(), mouseX, mouseY);
+        drawStatPair(theme, x + 14, startY, innerWidth, "Start Point",
+            config.hasMarkedStartPoint() ? "Set" : "Missing",
+            config.hasMarkedStartPoint() ? theme.success : theme.warning);
+
+        int noteY;
+        if (config.getCoachingMode() == ModConfig.CoachingMode.GUIDED) {
+            int optionWidth = (innerWidth - 4) / 2;
+            drawStatPair(theme, x + 14, y + 92, innerWidth, "Family",
+                config.getGuidedTrainingFamily().getDisplayName(), theme.text);
+            drawButton(theme, x + 14, y + 112, optionWidth, 20, "Straight",
+                config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.STRAIGHT
+                    ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+                mouseX, mouseY, true);
+            drawButton(theme, x + 18 + optionWidth, y + 112, optionWidth, 20, "Diagonal",
+                config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
+                    ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+                mouseX, mouseY, true);
+            drawButton(theme, x + 14, y + 136, optionWidth, 20, "Normal",
+                config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.NORMAL
+                    ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+                mouseX, mouseY, true);
+            drawButton(theme, x + 18 + optionWidth, y + 136, optionWidth, 20, "Jump",
+                config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP
+                    ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+                mouseX, mouseY, true);
+            noteY = y + 162;
+        } else {
+            noteY = y + 96;
+        }
+
+        drawWrappedText(getTrainingModeStatusText(), x + 14, noteY, innerWidth,
+            config.getCoachingMode() == ModConfig.CoachingMode.OFF ? theme.muted : theme.text);
+    }
+
+    private boolean handleTrainingModeCardClick(int mouseX, int mouseY, int cardY, int width) {
+        int innerWidth = width - 28;
+        int modeGap = 4;
+        int modeWidth = (innerWidth - modeGap * 2) / 3;
+        int modeY = cardY + 28;
+        if (isInside(mouseX, mouseY, 14, modeY, modeWidth, 20)) {
+            config.setCoachingMode(ModConfig.CoachingMode.OFF);
+            return true;
+        }
+        if (isInside(mouseX, mouseY, 14 + modeWidth + modeGap, modeY, modeWidth, 20)) {
+            config.setCoachingMode(ModConfig.CoachingMode.AUTO_DETECT);
+            return true;
+        }
+        if (isInside(mouseX, mouseY, 14 + (modeWidth + modeGap) * 2, modeY, modeWidth, 20)) {
+            config.setCoachingMode(ModConfig.CoachingMode.GUIDED);
+            return true;
+        }
+        if (isToggleHit(mouseX, mouseY, 14, cardY + 54, innerWidth)) {
+            config.setCueSoundEnabled(!config.isCueSoundEnabled());
+            return true;
+        }
+
+        if (config.getCoachingMode() != ModConfig.CoachingMode.GUIDED) {
+            return false;
+        }
+
+        int optionWidth = (innerWidth - 4) / 2;
+        if (isInside(mouseX, mouseY, 14, cardY + 112, optionWidth, 20)) {
+            config.setGuidedSpeedVariantGroup(ModConfig.GuidedSpeedVariantGroup.STRAIGHT);
+            return true;
+        }
+        if (isInside(mouseX, mouseY, 18 + optionWidth, cardY + 112, optionWidth, 20)) {
+            config.setGuidedSpeedVariantGroup(ModConfig.GuidedSpeedVariantGroup.DIAGONAL);
+            return true;
+        }
+        if (isInside(mouseX, mouseY, 14, cardY + 136, optionWidth, 20)) {
+            config.setGuidedSpeedMutation(ModConfig.GuidedSpeedMutation.NORMAL);
+            return true;
+        }
+        if (isInside(mouseX, mouseY, 18 + optionWidth, cardY + 136, optionWidth, 20)) {
+            config.setGuidedSpeedMutation(ModConfig.GuidedSpeedMutation.JUMP);
+            return true;
+        }
+        return false;
     }
 
     private int drawPlayerSessionTab(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
@@ -1162,7 +1283,9 @@ public class PanelGui extends GuiScreen {
         }
         int width = getViewportWidth();
         int displayY = getLiveDisplayCardY(width);
-        int toolsY = getLiveWorldToolsCardY(width);
+        int previewY = getLivePreviewCardY(width);
+        int trainingY = previewY + getLivePreviewCardHeight(width) + UiTheme.SECTION_GAP;
+        int toolsY = trainingY + getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
         SliderGeometry contentScaleGeometry = getSliderGeometry(14, displayY + 180, width - 28);
         SliderGeometry hudScaleGeometry = getSliderGeometry(14, displayY + 202, width - 28);
 
@@ -1233,6 +1356,10 @@ public class PanelGui extends GuiScreen {
             return;
         }
 
+        if (handleTrainingModeCardClick(mouseX, mouseY, trainingY, width)) {
+            return;
+        }
+
         if (isInside(mouseX, mouseY, 14, toolsY + 28, 86, 20)) {
             practiceHelper.showResult(practiceHelper.applyPracticeWorldSetup());
         } else if (isInside(mouseX, mouseY, 106, toolsY + 28, 64, 20)) {
@@ -1257,29 +1384,25 @@ public class PanelGui extends GuiScreen {
         String coachStatus = engine.getCoachStatusText();
         String coachTarget = engine.getCoachTargetText();
         String coachLegend = "Green ghost = ready. Amber = wait. Red = blocked or not yet readable.";
-        int coachCardHeight = Math.max(138, 78 + getWrappedHeight(coachStatus, width - 28)
+        int coachCardHeight = Math.max(150, 78 + getWrappedHeight(coachStatus, width - 28)
             + getWrappedHeight(coachTarget, width - 28)
             + getWrappedHeight(coachLegend, width - 28));
+        int trainingY = coachCardHeight + UiTheme.SECTION_GAP;
         int settingsHintHeight = getWrappedHeight(
             "Theme stays in the header. Enable Developer Mode only when you want review, compare, and debug tools.",
             width - 28);
-        int settingsY = coachCardHeight + UiTheme.SECTION_GAP;
-        int settingsCardHeight = Math.max(132, 104 + settingsHintHeight);
+        int settingsY = trainingY + getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
+        int settingsCardHeight = Math.max(112, 74 + settingsHintHeight);
         int toolsY = settingsY + settingsCardHeight + UiTheme.SECTION_GAP;
 
+        if (handleTrainingModeCardClick(mouseX, mouseY, trainingY, width)) {
+            return;
+        }
         if (isToggleHit(mouseX, mouseY, 14, settingsY + 30, width - 28)) {
             config.toggleHud();
             return;
         }
         if (isToggleHit(mouseX, mouseY, 14, settingsY + 50, width - 28)) {
-            config.setGuidedModeEnabled(!config.isGuidedModeEnabled());
-            return;
-        }
-        if (isToggleHit(mouseX, mouseY, 14, settingsY + 70, width - 28)) {
-            config.setCueSoundEnabled(!config.isCueSoundEnabled());
-            return;
-        }
-        if (isToggleHit(mouseX, mouseY, 14, settingsY + 90, width - 28)) {
             config.setDeveloperModeEnabled(!config.isDeveloperModeEnabled());
             ensureCurrentTabVisible();
             return;

@@ -17,6 +17,134 @@ public class ModConfig {
 
     private static final int PANEL_TAB_COUNT = 5;
 
+    public enum CoachingMode {
+        OFF("off", "Off"),
+        AUTO_DETECT("auto_detect", "Auto Detect"),
+        GUIDED("guided", "Guided");
+
+        private final String id;
+        private final String displayName;
+
+        CoachingMode(String id, String displayName) {
+            this.id = id;
+            this.displayName = displayName;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public static CoachingMode fromString(String value, CoachingMode fallback) {
+            if (value != null) {
+                for (CoachingMode mode : values()) {
+                    if (mode.id.equalsIgnoreCase(value) || mode.name().equalsIgnoreCase(value)) {
+                        return mode;
+                    }
+                }
+            }
+            return fallback == null ? OFF : fallback;
+        }
+    }
+
+    public enum GuidedTrainingFamily {
+        SPEED("speed", "Speed Bridge");
+
+        private final String id;
+        private final String displayName;
+
+        GuidedTrainingFamily(String id, String displayName) {
+            this.id = id;
+            this.displayName = displayName;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public static GuidedTrainingFamily fromString(String value, GuidedTrainingFamily fallback) {
+            if (value != null) {
+                for (GuidedTrainingFamily family : values()) {
+                    if (family.id.equalsIgnoreCase(value) || family.name().equalsIgnoreCase(value)) {
+                        return family;
+                    }
+                }
+            }
+            return fallback == null ? SPEED : fallback;
+        }
+    }
+
+    public enum GuidedSpeedVariantGroup {
+        STRAIGHT("straight", "Straight"),
+        DIAGONAL("diagonal", "Diagonal");
+
+        private final String id;
+        private final String displayName;
+
+        GuidedSpeedVariantGroup(String id, String displayName) {
+            this.id = id;
+            this.displayName = displayName;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public static GuidedSpeedVariantGroup fromString(String value, GuidedSpeedVariantGroup fallback) {
+            if (value != null) {
+                for (GuidedSpeedVariantGroup variantGroup : values()) {
+                    if (variantGroup.id.equalsIgnoreCase(value) || variantGroup.name().equalsIgnoreCase(value)) {
+                        return variantGroup;
+                    }
+                }
+            }
+            return fallback == null ? STRAIGHT : fallback;
+        }
+    }
+
+    public enum GuidedSpeedMutation {
+        NORMAL("normal", "Normal"),
+        JUMP("jump", "Jump");
+
+        private final String id;
+        private final String displayName;
+
+        GuidedSpeedMutation(String id, String displayName) {
+            this.id = id;
+            this.displayName = displayName;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public static GuidedSpeedMutation fromString(String value, GuidedSpeedMutation fallback) {
+            if (value != null) {
+                for (GuidedSpeedMutation mutation : values()) {
+                    if (mutation.id.equalsIgnoreCase(value) || mutation.name().equalsIgnoreCase(value)) {
+                        return mutation;
+                    }
+                }
+            }
+            return fallback == null ? NORMAL : fallback;
+        }
+    }
+
     private final File configDirectory;
     private final File configFile;
     private final File worldStartDirectory;
@@ -34,7 +162,10 @@ public class ModConfig {
     private int panelHeight = UiTheme.DEFAULT_PANEL_HEIGHT;
     private float contentScale = 1.0f;
 
-    private boolean guidedModeEnabled = false;
+    private CoachingMode coachingMode = CoachingMode.OFF;
+    private GuidedTrainingFamily guidedTrainingFamily = GuidedTrainingFamily.SPEED;
+    private GuidedSpeedVariantGroup guidedSpeedVariantGroup = GuidedSpeedVariantGroup.STRAIGHT;
+    private GuidedSpeedMutation guidedSpeedMutation = GuidedSpeedMutation.NORMAL;
     private boolean cueSoundEnabled = true;
     private long targetIntervalMs = 250L;
     private double tolerancePercent = 0.20D;
@@ -80,7 +211,10 @@ public class ModConfig {
         panelWidth = UiTheme.DEFAULT_PANEL_WIDTH;
         panelHeight = UiTheme.DEFAULT_PANEL_HEIGHT;
         contentScale = 1.0f;
-        guidedModeEnabled = false;
+        coachingMode = CoachingMode.OFF;
+        guidedTrainingFamily = GuidedTrainingFamily.SPEED;
+        guidedSpeedVariantGroup = GuidedSpeedVariantGroup.STRAIGHT;
+        guidedSpeedMutation = GuidedSpeedMutation.NORMAL;
         cueSoundEnabled = true;
         targetIntervalMs = 250L;
         tolerancePercent = 0.20D;
@@ -153,7 +287,15 @@ public class ModConfig {
         panelWidth = clampPanelWidth(getInt(properties, "panelWidth", UiTheme.DEFAULT_PANEL_WIDTH));
         panelHeight = clampPanelHeight(getInt(properties, "panelHeight", UiTheme.DEFAULT_PANEL_HEIGHT));
         contentScale = clampUiScale(getFloat(properties, "contentScale", getFloat(properties, "uiScale", 1.0f)));
-        guidedModeEnabled = getBoolean(properties, "guidedModeEnabled", false);
+        boolean legacyGuidedMode = getBoolean(properties, "guidedModeEnabled", false);
+        coachingMode = CoachingMode.fromString(properties.getProperty("coachingMode"),
+            legacyGuidedMode ? CoachingMode.GUIDED : CoachingMode.OFF);
+        guidedTrainingFamily = GuidedTrainingFamily.fromString(properties.getProperty("guidedTrainingFamily"),
+            GuidedTrainingFamily.SPEED);
+        guidedSpeedVariantGroup = GuidedSpeedVariantGroup.fromString(properties.getProperty("guidedSpeedVariantGroup"),
+            GuidedSpeedVariantGroup.STRAIGHT);
+        guidedSpeedMutation = GuidedSpeedMutation.fromString(properties.getProperty("guidedSpeedMutation"),
+            GuidedSpeedMutation.NORMAL);
         cueSoundEnabled = getBoolean(properties, "cueSoundEnabled", true);
         targetIntervalMs = clampTarget(getLong(properties, "targetIntervalMs", 250L));
         tolerancePercent = clampTolerance(getDouble(properties, "tolerancePercent", 0.20D));
@@ -200,7 +342,11 @@ public class ModConfig {
         properties.setProperty("panelHeight", Integer.toString(panelHeight));
         properties.setProperty("contentScale", Float.toString(contentScale));
         properties.setProperty("uiScale", Float.toString(contentScale));
-        properties.setProperty("guidedModeEnabled", Boolean.toString(guidedModeEnabled));
+        properties.setProperty("coachingMode", coachingMode.getId());
+        properties.setProperty("guidedModeEnabled", Boolean.toString(coachingMode == CoachingMode.GUIDED));
+        properties.setProperty("guidedTrainingFamily", guidedTrainingFamily.getId());
+        properties.setProperty("guidedSpeedVariantGroup", guidedSpeedVariantGroup.getId());
+        properties.setProperty("guidedSpeedMutation", guidedSpeedMutation.getId());
         properties.setProperty("cueSoundEnabled", Boolean.toString(cueSoundEnabled));
         properties.setProperty("targetIntervalMs", Long.toString(targetIntervalMs));
         properties.setProperty("tolerancePercent", Double.toString(tolerancePercent));
@@ -234,6 +380,51 @@ public class ModConfig {
                 }
             }
         }
+    }
+
+    public CoachingMode getCoachingMode() {
+        return coachingMode;
+    }
+
+    public void setCoachingMode(CoachingMode coachingMode) {
+        this.coachingMode = coachingMode == null ? CoachingMode.OFF : coachingMode;
+        save();
+    }
+
+    public GuidedTrainingFamily getGuidedTrainingFamily() {
+        return guidedTrainingFamily;
+    }
+
+    public void setGuidedTrainingFamily(GuidedTrainingFamily guidedTrainingFamily) {
+        this.guidedTrainingFamily = guidedTrainingFamily == null ? GuidedTrainingFamily.SPEED : guidedTrainingFamily;
+        save();
+    }
+
+    public GuidedSpeedVariantGroup getGuidedSpeedVariantGroup() {
+        return guidedSpeedVariantGroup;
+    }
+
+    public void setGuidedSpeedVariantGroup(GuidedSpeedVariantGroup guidedSpeedVariantGroup) {
+        this.guidedSpeedVariantGroup = guidedSpeedVariantGroup == null
+            ? GuidedSpeedVariantGroup.STRAIGHT : guidedSpeedVariantGroup;
+        save();
+    }
+
+    public GuidedSpeedMutation getGuidedSpeedMutation() {
+        return guidedSpeedMutation;
+    }
+
+    public void setGuidedSpeedMutation(GuidedSpeedMutation guidedSpeedMutation) {
+        this.guidedSpeedMutation = guidedSpeedMutation == null ? GuidedSpeedMutation.NORMAL : guidedSpeedMutation;
+        save();
+    }
+
+    public String getGuidedTrainingDisplayName() {
+        return guidedTrainingFamily.getDisplayName()
+            + " "
+            + guidedSpeedVariantGroup.getDisplayName()
+            + " "
+            + guidedSpeedMutation.getDisplayName();
     }
 
     public File getConfigDirectory() {
@@ -345,12 +536,11 @@ public class ModConfig {
     }
 
     public boolean isGuidedModeEnabled() {
-        return guidedModeEnabled;
+        return coachingMode == CoachingMode.GUIDED;
     }
 
     public void setGuidedModeEnabled(boolean enabled) {
-        this.guidedModeEnabled = enabled;
-        save();
+        setCoachingMode(enabled ? CoachingMode.GUIDED : CoachingMode.OFF);
     }
 
     public boolean isCueSoundEnabled() {

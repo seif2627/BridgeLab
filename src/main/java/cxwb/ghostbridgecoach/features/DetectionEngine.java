@@ -26,7 +26,7 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 
 /**
- * Confirmed-placement detector with visible states IDLE, SPEED_BRIDGE, and ONE_STACK.
+ * Confirmed-placement detector with visible states IDLE, SPEED_BRIDGE, STACK_UP, and ONE_STACK.
  */
 public class DetectionEngine {
 
@@ -65,12 +65,17 @@ public class DetectionEngine {
     private static final int ENTER_CONFIRMATIONS = 2;
     private static final int EXIT_CONFIRMATIONS = 2;
     private static final int STICKY_EXIT_CONFIRMATIONS = 3;
+    private static final long GUIDED_RECENT_PLACEMENT_WINDOW_MS = 1200L;
+    private static final double GUIDED_START_HORIZONTAL_RADIUS_SQ = 2.25D;
+    private static final double GUIDED_START_VERTICAL_TOLERANCE = 1.35D;
+    private static final double GUIDED_PLATFORM_RENDER_DISTANCE_SQ = 196.0D;
 
     private final Minecraft mc;
     private final ModConfig config;
     private final PlacementFeatureExtractor featureExtractor;
     private final PatternWindow patternWindow;
     private final GhostCoachPlanner coachPlanner;
+    private final SpeedBridgePatternMatcher speedBridgeMatcher;
     private final Deque<Long> placementTimestamps;
     private final Deque<Long> intervalHistory;
     private final Deque<PlacementTrace> placementTraces;
@@ -100,20 +105,24 @@ public class DetectionEngine {
     private PlacementClassification lastPlacementClassification;
     private String lastHint;
     private CoachPlan lastCoachPlan;
+    private SpeedBridgePatternMatcher.SpeedBridgeMatch lastSpeedBridgeMatch;
     private double smoothedSpeedBridgeScore;
     private double smoothedOneStackScore;
     private double smoothedConfidence;
     private long forwardRunBlockUntilMs;
+    private ModConfig.CoachingMode lastCoachingMode;
 
     public enum BridgingState {
         IDLE,
         SPEED_BRIDGE,
+        STACK_UP,
         ONE_STACK
     }
 
     public enum PlacementMode {
         IDLE,
         SPEED_BRIDGE,
+        STACK_UP,
         ONE_STACK
     }
 
@@ -124,6 +133,7 @@ public class DetectionEngine {
     public enum PlacementClassification {
         IDLE,
         SPEED_BRIDGE,
+        STACK_UP,
         ONE_STACK
     }
 
@@ -321,6 +331,7 @@ public class DetectionEngine {
         this.featureExtractor = new PlacementFeatureExtractor();
         this.patternWindow = new PatternWindow(PATTERN_WINDOW_SIZE);
         this.coachPlanner = new GhostCoachPlanner();
+        this.speedBridgeMatcher = new SpeedBridgePatternMatcher();
         this.placementTimestamps = new ArrayDeque<Long>();
         this.intervalHistory = new ArrayDeque<Long>();
         this.placementTraces = new ArrayDeque<PlacementTrace>();
@@ -338,6 +349,7 @@ public class DetectionEngine {
         this.smoothedSpeedBridgeScore = 0.0D;
         this.smoothedOneStackScore = 0.0D;
         this.smoothedConfidence = 0.0D;
+        this.lastCoachingMode = config == null ? ModConfig.CoachingMode.OFF : config.getCoachingMode();
     }
 
     public void onClientTickStart() {
@@ -372,6 +384,7 @@ public class DetectionEngine {
 
         pruneQueues(now);
         resetPatternAfterInactivity(now);
+        updateCoachPlanForMode(now);
         refreshDebugSnapshot(now);
         return placementDetected;
     }
@@ -382,8 +395,9 @@ public class DetectionEngine {
 
     public void renderWorldOutlines(float partialTicks) {
         boolean renderCoach = shouldRenderCoachPlan();
+        boolean renderGuidedStart = shouldRenderGuidedStartPlatform();
         boolean renderDeveloperTraces = config.isDeveloperModeEnabled() && !placementTraces.isEmpty();
-        if (!hasPlayerAndWorld() || (!renderCoach && !renderDeveloperTraces)) {
+        if (!hasPlayerAndWorld() || (!renderCoach && !renderDeveloperTraces && !renderGuidedStart)) {
             return;
         }
 
@@ -402,6 +416,10 @@ public class DetectionEngine {
         GlStateManager.depthMask(false);
         GlStateManager.disableDepth();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+
+        if (renderGuidedStart) {
+            renderGuidedStartPlatform();
+        }
 
         if (renderCoach) {
             renderCoachPlan(now);
@@ -478,7 +496,8 @@ public class DetectionEngine {
 
         patternWindow.add(features);
         Snapshot snapshot = patternWindow.snapshot();
-        PlacementAnalysis analysis = analyzePlacement(snapshot, features);
+        lastSpeedBridgeMatch = speedBridgeMatcher.recordPlacement(features);
+        PlacementAnalysis analysis = analyzePlacement(snapshot, features, lastSpeedBridgeMatch);
 
         // Extract faceHit for ghost planner (before calling buildPlan)
         int faceHit = candidateRayTrace == null ? -1 : candidateRayTrace.sideHit;
@@ -492,7 +511,8 @@ public class DetectionEngine {
         lastPlacementMode = analysis.mode;
         lastPlacementClassification = analysis.classification;
         lastHint = analysis.reason;
-        lastCoachPlan = coachPlanner.buildPlan(currentState, features, snapshot, lastPlacedPos, player, faceHit);
+        lastCoachPlan = coachPlanner.buildPlan(currentState, features, snapshot, lastPlacedPos, player, faceHit,
+            lastSpeedBridgeMatch);
         lastDebugSnapshot = new DebugSnapshot(
             analysis.mode,
             analysis.confidence,
@@ -572,19 +592,21 @@ public class DetectionEngine {
 
         if (config.isDebugLoggingEnabled()) {
             LOGGER.info(
-                "GhostBridgeCoach placement detected: mode={}, pps={}, movesPerJump={}, verticalGainRatio={}, placementStdDev={}, jumpStdDev={}, reason={}",
+                "GhostBridgeCoach placement detected: mode={}, pps={}, movesPerJump={}, verticalGainRatio={}, placementStdDev={}, jumpStdDev={}, speedPattern={}, reason={}",
                 analysis.mode,
                 Integer.valueOf(placementsPerSecond),
                 Double.valueOf(snapshot.movesPerJump),
                 Double.valueOf(snapshot.verticalGainRatio),
                 Double.valueOf(snapshot.placementIntervalStdDev),
                 Double.valueOf(snapshot.jumpIntervalStdDev),
+                lastSpeedBridgeMatch == null ? "none" : lastSpeedBridgeMatch.describe(),
                 analysis.reason
             );
         }
     }
 
-    private PlacementAnalysis analyzePlacement(Snapshot snapshot, PlacementFeatures features) {
+    private PlacementAnalysis analyzePlacement(Snapshot snapshot, PlacementFeatures features,
+                                               SpeedBridgePatternMatcher.SpeedBridgeMatch speedBridgeMatch) {
         PlacementMode currentModeBeforeAnalysis = toMode(currentState);
         long timestamp = features == null ? System.currentTimeMillis() : features.timestamp;
         ModeScores rawScores = computeRhythmModeScores(snapshot);
@@ -599,14 +621,21 @@ public class DetectionEngine {
         updateRhythmForwardRunLatch(snapshot, features, timestamp);
         boolean forwardRunPlacement = isRhythmForwardRunPlacement(snapshot, features, timestamp);
         PlacementMode mode = resolveRhythmStableMode(snapshot, stableScores, idleEntryScores,
-            timestamp, forwardRunPlacement);
+            timestamp, forwardRunPlacement, speedBridgeMatch);
         double displayedModeScore = getDisplayedModeScore(mode, stableScores, idleEntryScores, snapshot,
             currentModeBeforeAnalysis == PlacementMode.IDLE);
+        if (speedBridgeMatch != null) {
+            displayedModeScore = Math.max(displayedModeScore, speedBridgeMatch.getConfidence());
+        }
         double targetConfidence = mode == PlacementMode.IDLE
             ? clamp01(Math.max(idleEntryScores.speedBridgeScore, idleEntryScores.oneStackScore) * 0.55D)
             : displayedModeScore;
+        if (speedBridgeMatch != null) {
+            targetConfidence = Math.max(targetConfidence, speedBridgeMatch.getConfidence());
+        }
         smoothedConfidence = lerp(smoothedConfidence, targetConfidence, CONFIDENCE_LERP);
-        String reason = buildRhythmReason(mode, snapshot, stableScores, idleEntryScores, features, forwardRunPlacement);
+        String reason = buildRhythmReason(mode, snapshot, stableScores, idleEntryScores, features, forwardRunPlacement,
+            speedBridgeMatch);
         return new PlacementAnalysis(mode, mapClassification(mode), reason, smoothedConfidence,
             stableScores.speedBridgeScore, stableScores.oneStackScore);
     }
@@ -1082,8 +1111,17 @@ public class DetectionEngine {
     }
 
     private PlacementMode resolveRhythmStableMode(Snapshot snapshot, ModeScores scores, ModeScores idleEntryScores,
-                                                  long timestamp, boolean forwardRunPlacement) {
+                                                  long timestamp, boolean forwardRunPlacement,
+                                                  SpeedBridgePatternMatcher.SpeedBridgeMatch speedBridgeMatch) {
         PlacementMode currentMode = toMode(currentState);
+        if (speedBridgeMatch != null) {
+            if (currentMode != PlacementMode.SPEED_BRIDGE) {
+                previousState = currentState;
+                currentState = BridgingState.SPEED_BRIDGE;
+                stateChangeTime = timestamp;
+            }
+            return PlacementMode.SPEED_BRIDGE;
+        }
         if (forwardRunPlacement) {
             if (currentMode != PlacementMode.IDLE) {
                 previousState = currentState;
@@ -1570,6 +1608,9 @@ public class DetectionEngine {
     }
 
     private PlacementClassification mapClassification(PlacementMode mode) {
+        if (mode == PlacementMode.STACK_UP) {
+            return PlacementClassification.STACK_UP;
+        }
         if (mode == PlacementMode.ONE_STACK) {
             return PlacementClassification.ONE_STACK;
         }
@@ -1580,6 +1621,9 @@ public class DetectionEngine {
     }
 
     private BridgingState toState(PlacementMode mode) {
+        if (mode == PlacementMode.STACK_UP) {
+            return BridgingState.STACK_UP;
+        }
         if (mode == PlacementMode.ONE_STACK) {
             return BridgingState.ONE_STACK;
         }
@@ -1590,6 +1634,9 @@ public class DetectionEngine {
     }
 
     private PlacementMode toMode(BridgingState state) {
+        if (state == BridgingState.STACK_UP) {
+            return PlacementMode.STACK_UP;
+        }
         if (state == BridgingState.ONE_STACK) {
             return PlacementMode.ONE_STACK;
         }
@@ -1630,12 +1677,15 @@ public class DetectionEngine {
         lastPlacementMode = PlacementMode.IDLE;
         lastPlacementClassification = PlacementClassification.IDLE;
         lastHint = "Idle: waiting for a stable placement pattern.";
+        lastSpeedBridgeMatch = null;
+        speedBridgeMatcher.reset();
         coachPlanner.reset();
         lastCoachPlan = CoachPlan.none("Place a few blocks to start the coach.");
         smoothedSpeedBridgeScore = 0.0D;
         smoothedOneStackScore = 0.0D;
         smoothedConfidence = 0.0D;
         forwardRunBlockUntilMs = 0L;
+        lastCoachingMode = config.getCoachingMode();
         lastDebugSnapshot = new DebugSnapshot(
             PlacementMode.IDLE,
             0.0D,
@@ -1691,6 +1741,9 @@ public class DetectionEngine {
     }
 
     private int getTraceColor(PlacementClassification classification) {
+        if (classification == PlacementClassification.STACK_UP) {
+            return 0xE91E63;
+        }
         if (classification == PlacementClassification.ONE_STACK) {
             return 0xFF9800;
         }
@@ -1718,11 +1771,268 @@ public class DetectionEngine {
         return new RayTraceSnapshot(ray.typeOfHit.name(), blockPos, sideHit, hitX, hitY, hitZ, subHit);
     }
 
+    private void updateCoachPlanForMode(long now) {
+        ModConfig.CoachingMode coachingMode = config.getCoachingMode();
+        if (coachingMode != lastCoachingMode) {
+            coachPlanner.reset();
+            lastCoachingMode = coachingMode;
+        }
+
+        if (coachingMode == ModConfig.CoachingMode.OFF) {
+            lastCoachPlan = CoachPlan.none("Coaching mode is off.");
+            return;
+        }
+
+        if (coachingMode == ModConfig.CoachingMode.GUIDED) {
+            lastCoachPlan = buildGuidedCoachPlan(now);
+            return;
+        }
+
+        if (currentState == BridgingState.IDLE || lastPlacementTime <= 0L) {
+            lastCoachPlan = CoachPlan.none("Auto Detect: waiting for a stable bridge pattern.");
+            return;
+        }
+
+        if (lastCoachPlan == null || !lastCoachPlan.isActive()) {
+            lastCoachPlan = CoachPlan.none("Auto Detect: waiting for a stable bridge pattern.");
+        }
+    }
+
+    private CoachPlan buildGuidedCoachPlan(long now) {
+        if (!hasPlayerAndWorld()) {
+            return CoachPlan.none("Guided speed training is unavailable without a loaded world.");
+        }
+        if (config.getGuidedTrainingFamily() != ModConfig.GuidedTrainingFamily.SPEED) {
+            return CoachPlan.none("Guided training family is not available yet.");
+        }
+
+        BlockPos startAnchor = getGuidedStartAnchor();
+        String drillName = config.getGuidedTrainingDisplayName();
+        if (startAnchor == null) {
+            return CoachPlan.none("Guided " + drillName + " is blocked: set the start point first.");
+        }
+
+        SpeedBridgePatterns.Direction direction = resolveGuidedDirection(config.getGuidedSpeedVariantGroup());
+        if (direction == null) {
+            return CoachPlan.none("Guided " + drillName + ": face the bridge direction from the marked start.");
+        }
+
+        BlockPos planAnchor = resolveGuidedPlanAnchor(now, startAnchor, direction);
+        if (planAnchor == null) {
+            if (!isHoldingPlaceableBlock()) {
+                return CoachPlan.none("Guided " + drillName + ": hold bridge blocks and stand on the marked start.");
+            }
+            return CoachPlan.none("Guided " + drillName + ": stand on the start guide to begin.");
+        }
+
+        boolean jumpSelected = config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP;
+        SpeedBridgePatterns.Pattern pattern = speedBridgeMatcher.selectGuidedPattern(direction, jumpSelected, lastFeatures);
+        if (pattern == null) {
+            return CoachPlan.none("Guided " + drillName + ": the selected speed layout is not available.");
+        }
+
+        return coachPlanner.buildGuidedSpeedPlan(planAnchor, pattern, now,
+            buildGuidedCoachSummary(direction, planAnchor, startAnchor));
+    }
+
+    private String buildGuidedCoachSummary(SpeedBridgePatterns.Direction direction,
+                                           BlockPos planAnchor, BlockPos startAnchor) {
+        String directionName = direction == null ? "current direction"
+            : direction.getDisplayName().toLowerCase(Locale.US);
+        if (planAnchor != null && planAnchor.equals(startAnchor)) {
+            return config.getGuidedTrainingDisplayName() + " from the marked start, aligned " + directionName + ".";
+        }
+        return config.getGuidedTrainingDisplayName() + " continuing " + directionName + ".";
+    }
+
+    private SpeedBridgePatterns.Direction resolveGuidedDirection(ModConfig.GuidedSpeedVariantGroup variantGroup) {
+        SpeedBridgePatterns.Direction recentDirection = resolveGuidedDirectionFromFeatures(variantGroup);
+        if (recentDirection != null) {
+            return recentDirection;
+        }
+        return resolveGuidedDirectionFromFacing(variantGroup);
+    }
+
+    private SpeedBridgePatterns.Direction resolveGuidedDirectionFromFeatures(ModConfig.GuidedSpeedVariantGroup variantGroup) {
+        if (lastFeatures == null || !hasRecentGuidedPlacement(System.currentTimeMillis())) {
+            return null;
+        }
+
+        SpeedBridgePatterns.Direction featureDirection = SpeedBridgePatterns.Direction.fromStep(
+            Integer.signum(lastFeatures.dx),
+            Integer.signum(lastFeatures.dz));
+        if (!isCandidateDirectionForVariantGroup(featureDirection, variantGroup)) {
+            return null;
+        }
+        return featureDirection;
+    }
+
+    private SpeedBridgePatterns.Direction resolveGuidedDirectionFromFacing(ModConfig.GuidedSpeedVariantGroup variantGroup) {
+        EntityPlayerSP player = mc.thePlayer;
+        if (player == null) {
+            return null;
+        }
+
+        double yawRad = Math.toRadians(player.rotationYaw);
+        double facingX = -Math.sin(yawRad);
+        double facingZ = Math.cos(yawRad);
+        SpeedBridgePatterns.Direction bestDirection = null;
+        double bestScore = -Double.MAX_VALUE;
+        for (SpeedBridgePatterns.Direction direction : SpeedBridgePatterns.Direction.values()) {
+            if (!isCandidateDirectionForVariantGroup(direction, variantGroup)) {
+                continue;
+            }
+
+            double directionLength = Math.sqrt(direction.getStepDx() * direction.getStepDx()
+                + direction.getStepDz() * direction.getStepDz());
+            if (directionLength <= 0.0D) {
+                continue;
+            }
+
+            double score = (direction.getStepDx() / directionLength) * facingX
+                + (direction.getStepDz() / directionLength) * facingZ;
+            if (bestDirection == null || score > bestScore) {
+                bestDirection = direction;
+                bestScore = score;
+            }
+        }
+        return bestDirection;
+    }
+
+    private boolean isCandidateDirectionForVariantGroup(SpeedBridgePatterns.Direction direction,
+                                                        ModConfig.GuidedSpeedVariantGroup variantGroup) {
+        if (direction == null || variantGroup == null) {
+            return false;
+        }
+        return variantGroup == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
+            ? direction.isDiagonal()
+            : !direction.isDiagonal();
+    }
+
+    private BlockPos resolveGuidedPlanAnchor(long now, BlockPos startAnchor, SpeedBridgePatterns.Direction direction) {
+        if (direction == null || startAnchor == null) {
+            return null;
+        }
+        if (hasRecentGuidedPlacement(now)
+            && lastPlacedPos != null
+            && lastFeatures != null
+            && !lastFeatures.forwardRunPlacement
+            && matchesGuidedPracticeLane(startAnchor, lastPlacedPos, direction)) {
+            return lastPlacedPos;
+        }
+        if (isHoldingPlaceableBlock() && isPlayerNearGuidedStart(startAnchor)) {
+            return startAnchor;
+        }
+        return null;
+    }
+
+    private boolean hasRecentGuidedPlacement(long now) {
+        return lastPlacementTime > 0L
+            && now - lastPlacementTime <= GUIDED_RECENT_PLACEMENT_WINDOW_MS;
+    }
+
+    private boolean matchesGuidedPracticeLane(BlockPos startAnchor, BlockPos candidate,
+                                              SpeedBridgePatterns.Direction direction) {
+        if (startAnchor == null || candidate == null || direction == null) {
+            return false;
+        }
+
+        int deltaX = candidate.getX() - startAnchor.getX();
+        int deltaZ = candidate.getZ() - startAnchor.getZ();
+        if (deltaX == 0 && deltaZ == 0) {
+            return true;
+        }
+
+        int stepX = direction.getStepDx();
+        int stepZ = direction.getStepDz();
+        if (stepX == 0 && stepZ == 0) {
+            return false;
+        }
+
+        if (stepX != 0 && stepZ != 0) {
+            if (deltaX * stepZ != deltaZ * stepX) {
+                return false;
+            }
+            int progressX = deltaX / stepX;
+            int progressZ = deltaZ / stepZ;
+            return progressX >= 0 && progressX == progressZ;
+        }
+
+        if (stepX != 0) {
+            return deltaZ == 0 && (deltaX / stepX) >= 0;
+        }
+        return deltaX == 0 && (deltaZ / stepZ) >= 0;
+    }
+
+    private boolean isPlayerNearGuidedStart(BlockPos startAnchor) {
+        EntityPlayerSP player = mc.thePlayer;
+        if (player == null || startAnchor == null) {
+            return false;
+        }
+
+        double centerX = startAnchor.getX() + 0.5D;
+        double centerZ = startAnchor.getZ() + 0.5D;
+        double deltaX = centerX - player.posX;
+        double deltaZ = centerZ - player.posZ;
+        return deltaX * deltaX + deltaZ * deltaZ <= GUIDED_START_HORIZONTAL_RADIUS_SQ
+            && Math.abs(player.posY - (startAnchor.getY() + 1.0D)) <= GUIDED_START_VERTICAL_TOLERANCE;
+    }
+
+    private BlockPos getGuidedStartAnchor() {
+        if (!config.hasMarkedStartPoint()) {
+            return null;
+        }
+        return new BlockPos(
+            Math.floor(config.getMarkedStartX()),
+            Math.floor(config.getMarkedStartY()) - 1.0D,
+            Math.floor(config.getMarkedStartZ()));
+    }
+
+    private boolean shouldRenderGuidedStartPlatform() {
+        return hasPlayerAndWorld()
+            && config.getCoachingMode() == ModConfig.CoachingMode.GUIDED
+            && getGuidedStartAnchor() != null;
+    }
+
+    private void renderGuidedStartPlatform() {
+        BlockPos startAnchor = getGuidedStartAnchor();
+        if (startAnchor == null || mc.thePlayer == null) {
+            return;
+        }
+        if (mc.thePlayer.getDistanceSq(startAnchor.getX() + 0.5D, startAnchor.getY() + 0.5D,
+            startAnchor.getZ() + 0.5D) > GUIDED_PLATFORM_RENDER_DISTANCE_SQ) {
+            return;
+        }
+
+        AxisAlignedBB floorBox = new AxisAlignedBB(
+            startAnchor.getX(),
+            startAnchor.getY(),
+            startAnchor.getZ(),
+            startAnchor.getX() + 1.0D,
+            startAnchor.getY() + 1.0D,
+            startAnchor.getZ() + 1.0D).expand(0.002D, 0.002D, 0.002D);
+        AxisAlignedBB standBox = new AxisAlignedBB(
+            startAnchor.getX() + 0.15D,
+            startAnchor.getY() + 1.0D,
+            startAnchor.getZ() + 0.15D,
+            startAnchor.getX() + 0.85D,
+            startAnchor.getY() + 1.80D,
+            startAnchor.getZ() + 0.85D).expand(0.002D, 0.002D, 0.002D);
+
+        drawFilledBox(floorBox, 0x56D7FF, 24);
+        RenderGlobal.drawOutlinedBoundingBox(floorBox, 0x56, 0xD7, 0xFF, 170);
+        drawFilledBox(standBox, 0xD6F6FF, 22);
+        RenderGlobal.drawOutlinedBoundingBox(standBox, 0xD6, 0xF6, 0xFF, 150);
+    }
+
     public BridgingState getState() {
         return currentState;
     }
 
     public static String getStateDisplayName(BridgingState state) {
+        if (state == BridgingState.STACK_UP) {
+            return "Stack Up";
+        }
         if (state == BridgingState.ONE_STACK) {
             return "One Stack";
         }
@@ -1733,6 +2043,9 @@ public class DetectionEngine {
     }
 
     public static String getModeDisplayName(PlacementMode mode) {
+        if (mode == PlacementMode.STACK_UP) {
+            return "Stack Up";
+        }
         if (mode == PlacementMode.ONE_STACK) {
             return "One Stack";
         }
@@ -1743,6 +2056,9 @@ public class DetectionEngine {
     }
 
     public static String getClassificationDisplayName(PlacementClassification classification) {
+        if (classification == PlacementClassification.STACK_UP) {
+            return "Stack Up";
+        }
         if (classification == PlacementClassification.ONE_STACK) {
             return "One Stack";
         }
@@ -1827,19 +2143,55 @@ public class DetectionEngine {
     }
 
     public String getCoachStatusText() {
-        if (!config.isGuidedModeEnabled()) {
-            return "Guided mode is off. Enable it to preview the next block.";
+        long now = System.currentTimeMillis();
+        ModConfig.CoachingMode coachingMode = config.getCoachingMode();
+        if (coachingMode == ModConfig.CoachingMode.OFF) {
+            return "Coaching mode is off. Select Auto Detect or Guided to show ghost blocks.";
         }
-        if (lastCoachPlan == null || !lastCoachPlan.isActive()) {
-            return "Place a few blocks to let the coach predict the next target.";
+        if (coachingMode == ModConfig.CoachingMode.GUIDED) {
+            if (!config.hasMarkedStartPoint()) {
+                return "Guided speed training is blocked: set the start point first.";
+            }
+            if (lastCoachPlan == null || !lastCoachPlan.isActive()) {
+                if (!isHoldingPlaceableBlock()) {
+                    return "Guided " + config.getGuidedTrainingDisplayName()
+                        + " ready: hold bridge blocks and stand on the start guide.";
+                }
+                return "Guided " + config.getGuidedTrainingDisplayName()
+                    + " ready: stand on the start guide to begin.";
+            }
+            if (lastPlacementTime > 0L && isCoachReady(now)) {
+                return "Go: " + lastCoachPlan.summary;
+            }
+            if (lastPlacementTime > 0L) {
+                return "Hold: " + lastCoachPlan.summary;
+            }
+            return "Training ready: " + lastCoachPlan.summary;
         }
-        if (isCoachReady(System.currentTimeMillis())) {
+
+        if (lastCoachPlan == null || !lastCoachPlan.isActive() || currentState == BridgingState.IDLE) {
+            return "Auto Detect is waiting for a stable bridge pattern.";
+        }
+        if (isCoachReady(now)) {
             return "Go: " + lastCoachPlan.summary;
         }
         return "Hold: " + lastCoachPlan.summary;
     }
 
     public String getCoachTargetText() {
+        if (config.getCoachingMode() == ModConfig.CoachingMode.OFF) {
+            return "Next block: coaching is off";
+        }
+        if (config.getCoachingMode() == ModConfig.CoachingMode.GUIDED) {
+            if (!config.hasMarkedStartPoint()) {
+                return "Next block: set the marked start point first";
+            }
+            if (lastCoachPlan == null || lastCoachPlan.getPrimaryGhost() == null) {
+                return isHoldingPlaceableBlock()
+                    ? "Next block: stand on the start guide to preview the drill"
+                    : "Next block: hold bridge blocks to preview the drill";
+            }
+        }
         if (lastCoachPlan == null || lastCoachPlan.getPrimaryGhost() == null) {
             return "Next block: waiting for a stable pattern";
         }
@@ -1851,7 +2203,16 @@ public class DetectionEngine {
     }
 
     public String getCoachPatternText() {
-        return lastCoachPlan == null ? "No guide" : lastCoachPlan.pattern.getDisplayName();
+        ModConfig.CoachingMode coachingMode = config.getCoachingMode();
+        if (coachingMode == ModConfig.CoachingMode.OFF) {
+            return "Off";
+        }
+        if (coachingMode == ModConfig.CoachingMode.GUIDED) {
+            return config.getGuidedTrainingDisplayName();
+        }
+        return lastCoachPlan == null || !lastCoachPlan.isActive()
+            ? "Auto Detect"
+            : lastCoachPlan.pattern.getDisplayName();
     }
 
     public boolean isCoachReady() {
@@ -1893,12 +2254,15 @@ public class DetectionEngine {
         lastPlacementMode = PlacementMode.IDLE;
         lastPlacementClassification = PlacementClassification.IDLE;
         lastHint = "Waiting for confirmed placements.";
+        lastSpeedBridgeMatch = null;
+        speedBridgeMatcher.reset();
         coachPlanner.reset();
         lastCoachPlan = CoachPlan.none("Place a few blocks to start the coach.");
         smoothedSpeedBridgeScore = 0.0D;
         smoothedOneStackScore = 0.0D;
         smoothedConfidence = 0.0D;
         forwardRunBlockUntilMs = 0L;
+        lastCoachingMode = config.getCoachingMode();
     }
 
     private void refreshDebugSnapshot(long now) {
@@ -1968,17 +2332,22 @@ public class DetectionEngine {
                     new ModeScores(smoothedSpeedBridgeScore, smoothedOneStackScore),
                     computeRhythmIdleEntryScores(snapshot,
                         new ModeScores(smoothedSpeedBridgeScore, smoothedOneStackScore),
-                    new ModeScores(smoothedSpeedBridgeScore, smoothedOneStackScore)),
+                        new ModeScores(smoothedSpeedBridgeScore, smoothedOneStackScore)),
                     features,
-                    isRhythmForwardRunPlacement(snapshot, features, now))
+                    isRhythmForwardRunPlacement(snapshot, features, now),
+                    lastSpeedBridgeMatch)
                 : lastHint
         );
     }
 
     private String buildRhythmReason(PlacementMode mode, Snapshot snapshot, ModeScores stableScores,
                                      ModeScores idleEntryScores, PlacementFeatures features,
-                                     boolean forwardRunPlacement) {
+                                     boolean forwardRunPlacement,
+                                     SpeedBridgePatternMatcher.SpeedBridgeMatch speedBridgeMatch) {
         String context = buildContextSuffix(features);
+        if (speedBridgeMatch != null) {
+            return "Speed Bridge exact: " + speedBridgeMatch.describe() + context + ".";
+        }
         if (forwardRunPlacement) {
             return "Idle: true forward-running placement under or ahead of the player is intentionally kept out of bridge modes"
                 + context + ".";
@@ -2120,17 +2489,30 @@ public class DetectionEngine {
     }
 
     private boolean shouldRenderCoachPlan() {
-        return hasPlayerAndWorld()
-            && config.isGuidedModeEnabled()
-            && lastCoachPlan != null
-            && lastCoachPlan.isActive();
+        if (!hasPlayerAndWorld() || lastCoachPlan == null || !lastCoachPlan.isActive()) {
+            return false;
+        }
+
+        ModConfig.CoachingMode coachingMode = config.getCoachingMode();
+        if (coachingMode == ModConfig.CoachingMode.OFF) {
+            return false;
+        }
+        if (coachingMode == ModConfig.CoachingMode.GUIDED) {
+            return config.hasMarkedStartPoint();
+        }
+        return currentState != BridgingState.IDLE;
     }
 
     private boolean isCoachReady(long now) {
-        if (!config.isGuidedModeEnabled() || lastCoachPlan == null || !lastCoachPlan.isActive()) {
+        ModConfig.CoachingMode coachingMode = config.getCoachingMode();
+        if (coachingMode == ModConfig.CoachingMode.OFF || lastCoachPlan == null || !lastCoachPlan.isActive()) {
             return false;
         }
-        if (currentState == BridgingState.IDLE || smoothedConfidence < 0.42D || lastPlacementTime <= 0L) {
+        if (lastPlacementTime <= 0L) {
+            return false;
+        }
+        if (coachingMode == ModConfig.CoachingMode.AUTO_DETECT
+            && (currentState == BridgingState.IDLE || smoothedConfidence < 0.42D)) {
             return false;
         }
         long elapsed = Math.max(0L, now - lastPlacementTime);

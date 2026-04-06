@@ -162,7 +162,8 @@ public class LiveHudRenderer {
         String stateText = trimToWidth(DetectionEngine.getStateDisplayName(state), pillWidth - 10);
         String rateText = developerMode
             ? trimToWidth(engine.getPlacementsPerSecond() + " placements/s", contentMaxWidth)
-            : trimToWidth(engine.getCoachPatternText() + "  |  " + engine.getPlacementsPerSecond() + " pps", contentMaxWidth);
+            : trimToWidth(config.getCoachingMode().getDisplayName() + "  |  "
+                + engine.getCoachPatternText(), contentMaxWidth);
         String hintText = developerMode
             ? (state == BridgingState.IDLE ? "Place a few blocks to lock in" : engine.getHintText())
             : engine.getCoachStatusText();
@@ -179,7 +180,8 @@ public class LiveHudRenderer {
             ? (snapshot.confidence > 0.0D
                 ? Integer.toString((int) Math.round(snapshot.confidence * 100.0D)) + "%"
                 : null)
-            : engine.isCoachReady() ? "Go" : "Hold";
+            : config.getCoachingMode() == ModConfig.CoachingMode.OFF ? "Off"
+                : engine.isCoachReady() ? "Go" : "Hold";
         int rawWidth = Math.max(HUD_MIN_WIDTH,
             Math.max(mc.fontRendererObj.getStringWidth("Ghost Bridge Coach") + padding * 2 + pillWidth,
                 Math.max(mc.fontRendererObj.getStringWidth(rateText),
