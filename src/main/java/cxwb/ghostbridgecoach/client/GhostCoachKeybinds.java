@@ -1,7 +1,9 @@
 package cxwb.ghostbridgecoach.client;
 
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import org.lwjgl.input.Keyboard;
 
@@ -53,8 +55,14 @@ public final class GhostCoachKeybinds {
 
     public void syncFromConfig() {
         openPanelBinding.setKeyCode(config.getOpenPanelKeyCode());
+        Set<Integer> claimedPresetKeys = new HashSet<Integer>();
         for (ModConfig.GuidedPreset preset : ModConfig.GuidedPreset.values()) {
-            presetBindings.get(preset).setKeyCode(config.getGuidedPresetKeyCode(preset));
+            int keyCode = config.getGuidedPresetKeyCode(preset);
+            if (keyCode != Keyboard.KEY_NONE && !claimedPresetKeys.add(Integer.valueOf(keyCode))) {
+                keyCode = Keyboard.KEY_NONE;
+                config.setGuidedPresetKeyCode(preset, Keyboard.KEY_NONE);
+            }
+            presetBindings.get(preset).setKeyCode(keyCode);
         }
         KeyBinding.resetKeyBindingArrayAndHash();
     }
@@ -91,13 +99,16 @@ public final class GhostCoachKeybinds {
         syncAfterChange();
     }
 
-    public void setPresetKeyBinding(ModConfig.GuidedPreset preset, int keyCode) {
+    public ModConfig.GuidedPreset setPresetKeyBinding(ModConfig.GuidedPreset preset, int keyCode) {
         if (preset == null) {
-            return;
+            return null;
         }
-        presetBindings.get(preset).setKeyCode(keyCode);
-        config.setGuidedPresetKeyCode(preset, keyCode);
+        int normalizedKeyCode = keyCode <= Keyboard.KEY_NONE ? Keyboard.KEY_NONE : keyCode;
+        ModConfig.GuidedPreset replacedPreset = clearDuplicatePresetBinding(preset, normalizedKeyCode);
+        presetBindings.get(preset).setKeyCode(normalizedKeyCode);
+        config.setGuidedPresetKeyCode(preset, normalizedKeyCode);
         syncAfterChange();
+        return replacedPreset;
     }
 
     public String describeKeyCode(int keyCode) {
@@ -128,5 +139,24 @@ public final class GhostCoachKeybinds {
         if (mc.gameSettings != null) {
             mc.gameSettings.saveOptions();
         }
+    }
+
+    private ModConfig.GuidedPreset clearDuplicatePresetBinding(ModConfig.GuidedPreset targetPreset, int keyCode) {
+        if (targetPreset == null || keyCode == Keyboard.KEY_NONE) {
+            return null;
+        }
+
+        for (ModConfig.GuidedPreset preset : ModConfig.GuidedPreset.values()) {
+            if (preset == targetPreset) {
+                continue;
+            }
+            KeyBinding binding = presetBindings.get(preset);
+            if (binding != null && binding.getKeyCode() == keyCode) {
+                binding.setKeyCode(Keyboard.KEY_NONE);
+                config.setGuidedPresetKeyCode(preset, Keyboard.KEY_NONE);
+                return preset;
+            }
+        }
+        return null;
     }
 }

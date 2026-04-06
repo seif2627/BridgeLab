@@ -155,8 +155,7 @@ public class ModEventHandler {
         if (mc.currentScreen == null && keybinds != null) {
             ModConfig.GuidedPreset preset;
             while ((preset = keybinds.consumeTriggeredPreset()) != null) {
-                config.applyGuidedPreset(preset);
-                showKeybindStatus("Guided preset: " + preset.getDisplayName());
+                showKeybindStatus(engine.applyGuidedPreset(preset));
             }
             return;
         }

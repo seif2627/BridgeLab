@@ -80,10 +80,11 @@ public class PanelGui extends GuiScreen {
     private static final int KEYBIND_BUTTON_HEIGHT = 20;
     private static final int KEYBIND_BUTTON_GAP = 6;
     private static final int KEYBIND_FACE_BUTTON_WIDTH = 54;
+    private static final int KEYBIND_CLEAR_BUTTON_WIDTH = 18;
     private static final int KEYBIND_GROUP_GAP = 10;
-    private static final int KEYBIND_ASSIGNMENTS_HEIGHT = 106;
     private static final int UI_EDITOR_MARGIN = 8;
     private static final int UI_EDITOR_SNAP_DISTANCE = 10;
+    private static final int UI_EDITOR_GRID_SIZE = 8;
     private static final ModConfig.GuidedPreset[] STRAIGHT_PRESET_LAYOUT = {
         ModConfig.GuidedPreset.STRAIGHT_NORMAL,
         ModConfig.GuidedPreset.STRAIGHT_JUMP_0,
@@ -139,6 +140,9 @@ public class PanelGui extends GuiScreen {
     private boolean capturingOpenPanelKeybind;
     private ModConfig.GuidedPreset capturingPresetKeybind;
     private boolean editUiMode;
+    private String keybindStatusText = "";
+    private int uiEditorSnapGuideX = Integer.MIN_VALUE;
+    private int uiEditorSnapGuideY = Integer.MIN_VALUE;
 
     private ModalType activeModal = ModalType.NONE;
     private String modalSessionId = "";
@@ -825,7 +829,7 @@ public class PanelGui extends GuiScreen {
             return engine.getCoachStatusText();
         }
         if (config.getCoachingMode() == ModConfig.CoachingMode.AUTO_DETECT) {
-            return "Auto Detect experimental / not ready yet. It still relies on the old classifier path and may misread live practice.";
+            return "Auto Detect follows simple straight or diagonal no-jump bridge lanes and keeps stack-up guidance when the context is clean enough.";
         }
         return "Off hides ghost blocks. Switch to Guided to lock a speed drill or Auto Detect to keep the passive classifier path.";
     }
@@ -998,8 +1002,8 @@ public class PanelGui extends GuiScreen {
     private int getKeybindsCardHeight(int width) {
         int presetRowsHeight = STRAIGHT_PRESET_LAYOUT.length * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP) - KEYBIND_BUTTON_GAP;
         String note = getKeybindsNoteText();
-        return Math.max(324, 54 + KEYBIND_BUTTON_HEIGHT + 16 + presetRowsHeight
-            + KEYBIND_ASSIGNMENTS_HEIGHT + getWrappedHeight(note, width - 28) + 28);
+        return Math.max(220, 54 + KEYBIND_BUTTON_HEIGHT + 16 + presetRowsHeight
+            + getWrappedHeight(note, width - 28) + 18);
     }
 
     private String getKeybindsNoteText() {
@@ -1011,12 +1015,15 @@ public class PanelGui extends GuiScreen {
                 + ". Esc cancels. Backspace or Delete clears this preset binding.";
         }
         if (editUiMode) {
-            return "Edit UI is active. Drag the HUD or Dev Overlay boxes on the game view. Center guides snap when you are close.";
+            return "Edit UI is active. Drag the HUD or Dev Overlay boxes on the game view. Grid, center, and overlay alignment snap when you are close.";
+        }
+        if (!keybindStatusText.isEmpty()) {
+            return keybindStatusText;
         }
         if (!config.isOpenPanelKeyCustomized()) {
             return "Default open key is = on first launch. Click Open UI below to change it. Preset keys are optional and can stay unbound.";
         }
-        return "Preset keys are optional. Click any bind below to change it. Backspace or Delete clears a preset after capture starts.";
+        return "Preset keys are optional. Click a bind to change it, use X to unbind it, and duplicate preset keys automatically move to the newest preset.";
     }
 
     private void drawKeybindsCard(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
@@ -1027,8 +1034,8 @@ public class PanelGui extends GuiScreen {
         int diagonalX = straightX + groupWidth + KEYBIND_GROUP_GAP;
         int rowY = y + 30;
         int presetRowsY = rowY + KEYBIND_BUTTON_HEIGHT + 18;
-        int presetRowsHeight = STRAIGHT_PRESET_LAYOUT.length * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP) - KEYBIND_BUTTON_GAP;
-        int assignmentsY = presetRowsY + presetRowsHeight + 12;
+        int straightKeyWidth = groupWidth - KEYBIND_CLEAR_BUTTON_WIDTH - KEYBIND_BUTTON_GAP;
+        int diagonalKeyWidth = groupWidth - KEYBIND_FACE_BUTTON_WIDTH - KEYBIND_CLEAR_BUTTON_WIDTH - KEYBIND_BUTTON_GAP * 2;
 
         drawCard(theme, x, y, width, height, "Keybinds");
         drawButton(theme, straightX, rowY, groupWidth, KEYBIND_BUTTON_HEIGHT,
@@ -1046,12 +1053,15 @@ public class PanelGui extends GuiScreen {
             ModConfig.GuidedPreset preset = STRAIGHT_PRESET_LAYOUT[index];
             int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
             boolean capturing = preset == capturingPresetKeybind;
-            drawButton(theme, straightX, buttonY, groupWidth, KEYBIND_BUTTON_HEIGHT,
+            drawButton(theme, straightX, buttonY, straightKeyWidth, KEYBIND_BUTTON_HEIGHT,
                 buildPresetKeybindLabel(preset), capturing ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
+            drawButton(theme, straightX + straightKeyWidth + KEYBIND_BUTTON_GAP, buttonY,
+                KEYBIND_CLEAR_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT, buildPresetClearLabel(),
+                ButtonStyle.SECONDARY, mouseX, mouseY, keybinds == null
+                    || config.getGuidedPresetKeyCode(preset) != Keyboard.KEY_NONE);
         }
 
-        int diagonalKeyWidth = groupWidth - KEYBIND_FACE_BUTTON_WIDTH - KEYBIND_BUTTON_GAP;
         for (int index = 0; index < DIAGONAL_PRESET_LAYOUT.length; index++) {
             ModConfig.GuidedPreset preset = DIAGONAL_PRESET_LAYOUT[index];
             int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
@@ -1062,35 +1072,18 @@ public class PanelGui extends GuiScreen {
             drawButton(theme, diagonalX + diagonalKeyWidth + KEYBIND_BUTTON_GAP, buttonY,
                 KEYBIND_FACE_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT, buildPresetFaceLabel(preset),
                 ButtonStyle.SECONDARY, mouseX, mouseY, true);
+            drawButton(theme, diagonalX + diagonalKeyWidth + KEYBIND_BUTTON_GAP + KEYBIND_FACE_BUTTON_WIDTH
+                    + KEYBIND_BUTTON_GAP, buttonY,
+                KEYBIND_CLEAR_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT, buildPresetClearLabel(),
+                ButtonStyle.SECONDARY, mouseX, mouseY, keybinds == null
+                    || config.getGuidedPresetKeyCode(preset) != Keyboard.KEY_NONE);
         }
 
-        drawAssignmentsPanel(theme, x + 14, assignmentsY, innerWidth);
-
-        int noteY = assignmentsY + KEYBIND_ASSIGNMENTS_HEIGHT + 8;
-        int noteColor = isCapturingKeybind() || editUiMode ? theme.text
+        int presetRowsHeight = STRAIGHT_PRESET_LAYOUT.length * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP) - KEYBIND_BUTTON_GAP;
+        int noteY = presetRowsY + presetRowsHeight + 8;
+        int noteColor = isCapturingKeybind() || editUiMode || !keybindStatusText.isEmpty() ? theme.text
             : config.isOpenPanelKeyCustomized() ? theme.muted : theme.warning;
         drawWrappedText(getKeybindsNoteText(), x + 14, noteY, width - 28, noteColor);
-    }
-
-    private void drawAssignmentsPanel(UiTheme theme, int x, int y, int width) {
-        int innerWidth = width - 20;
-        int groupWidth = (innerWidth - KEYBIND_GROUP_GAP) / 2;
-        int straightX = x + 10;
-        int diagonalX = straightX + groupWidth + KEYBIND_GROUP_GAP;
-        UiDraw.drawRoundedRect(x, y, width, KEYBIND_ASSIGNMENTS_HEIGHT, 8, theme.graphBackdrop);
-        UiDraw.drawRectOutline(x, y, width, KEYBIND_ASSIGNMENTS_HEIGHT, 1, theme.cardBorder);
-        fontRendererObj.drawString("Current Assignments", x + 10, y + 8, theme.subtle);
-        fontRendererObj.drawString(trimToWidth("Open UI: " + (keybinds == null ? "=" : keybinds.getOpenPanelKeyName()), width - 20),
-            x + 10, y + 20, theme.text);
-        fontRendererObj.drawString("Straight", straightX, y + 34, theme.subtle);
-        fontRendererObj.drawString("Diagonal", diagonalX, y + 34, theme.subtle);
-        for (int index = 0; index < STRAIGHT_PRESET_LAYOUT.length; index++) {
-            int lineY = y + 46 + index * 10;
-            fontRendererObj.drawString(trimToWidth(buildPresetAssignmentLine(STRAIGHT_PRESET_LAYOUT[index]), groupWidth - 8),
-                straightX, lineY, theme.muted);
-            fontRendererObj.drawString(trimToWidth(buildPresetAssignmentLine(DIAGONAL_PRESET_LAYOUT[index]), groupWidth - 8),
-                diagonalX, lineY, theme.muted);
-        }
     }
 
     private String buildOpenPanelKeybindLabel() {
@@ -1102,6 +1095,10 @@ public class PanelGui extends GuiScreen {
 
     private String buildEditUiButtonLabel() {
         return editUiMode ? "Finish Editing" : "Edit UI";
+    }
+
+    private String buildPresetClearLabel() {
+        return "X";
     }
 
     private String buildPresetKeybindLabel(ModConfig.GuidedPreset preset) {
@@ -1122,19 +1119,6 @@ public class PanelGui extends GuiScreen {
         return config.getGuidedPresetFace(preset).getDisplayName();
     }
 
-    private String buildPresetAssignmentLine(ModConfig.GuidedPreset preset) {
-        if (preset == null) {
-            return "";
-        }
-        StringBuilder builder = new StringBuilder();
-        builder.append(preset.getDisplayName()).append(": ");
-        builder.append(keybinds == null ? "Unbound" : keybinds.getPresetKeyName(preset));
-        if (preset.usesDiagonalFace()) {
-            builder.append(" | ").append(config.getGuidedPresetFace(preset).getDisplayName());
-        }
-        return builder.toString();
-    }
-
     private String buildPresetShortLabel(ModConfig.GuidedPreset preset) {
         if (preset == null) {
             return "";
@@ -1149,26 +1133,34 @@ public class PanelGui extends GuiScreen {
         int groupWidth = (innerWidth - KEYBIND_GROUP_GAP) / 2;
         int straightX = 14;
         int diagonalX = straightX + groupWidth + KEYBIND_GROUP_GAP;
+        int straightKeyWidth = groupWidth - KEYBIND_CLEAR_BUTTON_WIDTH - KEYBIND_BUTTON_GAP;
+        int diagonalKeyWidth = groupWidth - KEYBIND_FACE_BUTTON_WIDTH - KEYBIND_CLEAR_BUTTON_WIDTH - KEYBIND_BUTTON_GAP * 2;
         if (isInside(mouseX, mouseY, straightX, cardY + 30, groupWidth, KEYBIND_BUTTON_HEIGHT)) {
             beginOpenPanelKeyCapture();
             return true;
         }
         if (isInside(mouseX, mouseY, diagonalX, cardY + 30, groupWidth, KEYBIND_BUTTON_HEIGHT)) {
             clearKeybindCapture();
+            keybindStatusText = "";
             editUiMode = !editUiMode;
             return true;
         }
 
         int presetRowsY = cardY + 30 + KEYBIND_BUTTON_HEIGHT + 18;
         for (int index = 0; index < STRAIGHT_PRESET_LAYOUT.length; index++) {
+            ModConfig.GuidedPreset preset = STRAIGHT_PRESET_LAYOUT[index];
             int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
-            if (isInside(mouseX, mouseY, straightX, buttonY, groupWidth, KEYBIND_BUTTON_HEIGHT)) {
-                beginPresetKeyCapture(STRAIGHT_PRESET_LAYOUT[index]);
+            if (isInside(mouseX, mouseY, straightX, buttonY, straightKeyWidth, KEYBIND_BUTTON_HEIGHT)) {
+                beginPresetKeyCapture(preset);
+                return true;
+            }
+            if (isInside(mouseX, mouseY, straightX + straightKeyWidth + KEYBIND_BUTTON_GAP, buttonY,
+                KEYBIND_CLEAR_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT)) {
+                clearPresetBinding(preset);
                 return true;
             }
         }
 
-        int diagonalKeyWidth = groupWidth - KEYBIND_FACE_BUTTON_WIDTH - KEYBIND_BUTTON_GAP;
         for (int index = 0; index < DIAGONAL_PRESET_LAYOUT.length; index++) {
             ModConfig.GuidedPreset preset = DIAGONAL_PRESET_LAYOUT[index];
             int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
@@ -1180,6 +1172,13 @@ public class PanelGui extends GuiScreen {
                 KEYBIND_FACE_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT)) {
                 clearKeybindCapture();
                 config.toggleGuidedPresetFace(preset);
+                keybindStatusText = preset.getDisplayName() + ": " + buildPresetFaceLabel(preset);
+                return true;
+            }
+            if (isInside(mouseX, mouseY,
+                diagonalX + diagonalKeyWidth + KEYBIND_BUTTON_GAP + KEYBIND_FACE_BUTTON_WIDTH + KEYBIND_BUTTON_GAP,
+                buttonY, KEYBIND_CLEAR_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT)) {
+                clearPresetBinding(preset);
                 return true;
             }
         }
@@ -1196,13 +1195,24 @@ public class PanelGui extends GuiScreen {
     }
 
     private void beginOpenPanelKeyCapture() {
+        keybindStatusText = "";
         capturingOpenPanelKeybind = true;
         capturingPresetKeybind = null;
     }
 
     private void beginPresetKeyCapture(ModConfig.GuidedPreset preset) {
+        keybindStatusText = "";
         capturingOpenPanelKeybind = false;
         capturingPresetKeybind = preset;
+    }
+
+    private void clearPresetBinding(ModConfig.GuidedPreset preset) {
+        if (preset == null || keybinds == null) {
+            return;
+        }
+        clearKeybindCapture();
+        keybinds.setPresetKeyBinding(preset, Keyboard.KEY_NONE);
+        keybindStatusText = preset.getDisplayName() + " preset unbound.";
     }
 
     private void handleKeybindCapture(int keyCode) {
@@ -1214,6 +1224,7 @@ public class PanelGui extends GuiScreen {
         if (capturingOpenPanelKeybind) {
             if (keybinds != null) {
                 keybinds.setOpenPanelKeyBinding(keyCode, true);
+                keybindStatusText = "Open UI key set to " + keybinds.describeKeyCode(keyCode) + ".";
             }
             clearKeybindCapture();
             return;
@@ -1224,7 +1235,16 @@ public class PanelGui extends GuiScreen {
                 ? Keyboard.KEY_NONE
                 : keyCode;
             if (keybinds != null) {
-                keybinds.setPresetKeyBinding(capturingPresetKeybind, nextCode);
+                ModConfig.GuidedPreset replacedPreset = keybinds.setPresetKeyBinding(capturingPresetKeybind, nextCode);
+                if (nextCode == Keyboard.KEY_NONE) {
+                    keybindStatusText = capturingPresetKeybind.getDisplayName() + " preset unbound.";
+                } else if (replacedPreset != null) {
+                    keybindStatusText = keybinds.describeKeyCode(nextCode) + " moved from "
+                        + replacedPreset.getDisplayName() + " to " + capturingPresetKeybind.getDisplayName() + ".";
+                } else {
+                    keybindStatusText = capturingPresetKeybind.getDisplayName() + " set to "
+                        + keybinds.describeKeyCode(nextCode) + ".";
+                }
             }
             clearKeybindCapture();
         }
@@ -2591,6 +2611,10 @@ public class PanelGui extends GuiScreen {
     }
 
     private void drawUiEditorOverlay(UiTheme theme, int mouseX, int mouseY) {
+        if (dragMode != DragMode.HUD_EDIT && dragMode != DragMode.DEV_OVERLAY_EDIT) {
+            uiEditorSnapGuideX = Integer.MIN_VALUE;
+            uiEditorSnapGuideY = Integer.MIN_VALUE;
+        }
         LiveHudRenderer.HudBounds hudBounds = getHudEditorBounds();
         LiveHudRenderer.HudBounds devBounds = getDevOverlayEditorBounds();
         boolean hudCenteredX = isNearEditorCenter(hudBounds.x, hudBounds.width, width);
@@ -2604,9 +2628,15 @@ public class PanelGui extends GuiScreen {
 
         UiDraw.drawRect(width / 2, 0, 1, height, verticalGuideColor);
         UiDraw.drawRect(0, height / 2, width, 1, horizontalGuideColor);
-        UiDraw.drawRoundedRect(12, 12, 252, 20, 8, UiDraw.withAlpha(theme.cardFill, 196));
-        UiDraw.drawRectOutline(12, 12, 252, 20, 1, theme.cardBorder);
-        fontRendererObj.drawString("Edit UI: drag HUD or Dev Overlay. Center guides snap when close.", 20, 18, theme.text);
+        if (uiEditorSnapGuideX != Integer.MIN_VALUE && uiEditorSnapGuideX != width / 2) {
+            UiDraw.drawRect(uiEditorSnapGuideX, 0, 1, height, UiDraw.withAlpha(theme.accentStrong, 126));
+        }
+        if (uiEditorSnapGuideY != Integer.MIN_VALUE && uiEditorSnapGuideY != height / 2) {
+            UiDraw.drawRect(0, uiEditorSnapGuideY, width, 1, UiDraw.withAlpha(theme.accentStrong, 126));
+        }
+        UiDraw.drawRoundedRect(12, 12, 296, 20, 8, UiDraw.withAlpha(theme.cardFill, 196));
+        UiDraw.drawRectOutline(12, 12, 296, 20, 1, theme.cardBorder);
+        fontRendererObj.drawString("Edit UI: drag HUD or Dev Overlay. Grid, center, and overlay snap are active.", 20, 18, theme.text);
 
         drawUiEditorBox(theme, hudBounds, "Main HUD" + (config.isHudEnabled() ? "" : " (hidden)"),
             dragMode == DragMode.HUD_EDIT, mouseX, mouseY, theme.toggleOn);
@@ -2670,8 +2700,11 @@ public class PanelGui extends GuiScreen {
 
     private void moveUiEditorBox(DragMode mode, int mouseX, int mouseY) {
         LiveHudRenderer.HudBounds bounds = mode == DragMode.HUD_EDIT ? getHudEditorBounds() : getDevOverlayEditorBounds();
-        int nextX = snapEditorCoordinate(mouseX - dragOffsetX, bounds.width, width);
-        int nextY = snapEditorCoordinate(mouseY - dragOffsetY, bounds.height, height);
+        LiveHudRenderer.HudBounds otherBounds = mode == DragMode.HUD_EDIT ? getDevOverlayEditorBounds() : getHudEditorBounds();
+        uiEditorSnapGuideX = Integer.MIN_VALUE;
+        uiEditorSnapGuideY = Integer.MIN_VALUE;
+        int nextX = snapEditorCoordinate(mouseX - dragOffsetX, bounds.width, width, otherBounds.x, otherBounds.width, true);
+        int nextY = snapEditorCoordinate(mouseY - dragOffsetY, bounds.height, height, otherBounds.y, otherBounds.height, false);
         if (mode == DragMode.HUD_EDIT) {
             config.setHudX(nextX);
             config.setHudY(nextY);
@@ -2681,12 +2714,60 @@ public class PanelGui extends GuiScreen {
         config.setDevOverlayY(nextY);
     }
 
-    private int snapEditorCoordinate(int position, int size, int screenSize) {
+    private int snapEditorCoordinate(int position, int size, int screenSize,
+                                     int otherPosition, int otherSize, boolean horizontal) {
+        int clampedPosition = clamp(position, UI_EDITOR_MARGIN,
+            Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
         int centered = Math.max(UI_EDITOR_MARGIN, (screenSize - size) / 2);
-        if (Math.abs((position + size / 2) - screenSize / 2) <= UI_EDITOR_SNAP_DISTANCE) {
+        if (Math.abs((clampedPosition + size / 2) - screenSize / 2) <= UI_EDITOR_SNAP_DISTANCE) {
+            if (horizontal) {
+                uiEditorSnapGuideX = screenSize / 2;
+            } else {
+                uiEditorSnapGuideY = screenSize / 2;
+            }
             return centered;
         }
-        return clamp(position, UI_EDITOR_MARGIN, Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
+
+        int[] guidePositions = {
+            otherPosition,
+            otherPosition + otherSize / 2,
+            otherPosition + otherSize
+        };
+        int[] alignedPositions = {
+            otherPosition,
+            otherPosition + otherSize / 2 - size / 2,
+            otherPosition + otherSize - size
+        };
+        int bestAlignedPosition = Integer.MIN_VALUE;
+        int bestGuidePosition = Integer.MIN_VALUE;
+        int bestDelta = Integer.MAX_VALUE;
+        for (int index = 0; index < guidePositions.length; index++) {
+            int delta = Math.abs(clampedPosition - alignedPositions[index]);
+            if (delta <= UI_EDITOR_SNAP_DISTANCE && delta < bestDelta) {
+                bestDelta = delta;
+                bestAlignedPosition = alignedPositions[index];
+                bestGuidePosition = guidePositions[index];
+            }
+        }
+        if (bestAlignedPosition != Integer.MIN_VALUE) {
+            if (horizontal) {
+                uiEditorSnapGuideX = bestGuidePosition;
+            } else {
+                uiEditorSnapGuideY = bestGuidePosition;
+            }
+            return clamp(bestAlignedPosition, UI_EDITOR_MARGIN,
+                Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
+        }
+
+        return snapEditorToGrid(clampedPosition, size, screenSize);
+    }
+
+    private int snapEditorToGrid(int position, int size, int screenSize) {
+        int clampedPosition = clamp(position, UI_EDITOR_MARGIN,
+            Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
+        int snappedOffset = Math.round((clampedPosition - UI_EDITOR_MARGIN) / (float) UI_EDITOR_GRID_SIZE) * UI_EDITOR_GRID_SIZE;
+        return clamp(UI_EDITOR_MARGIN + snappedOffset, UI_EDITOR_MARGIN,
+            Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
     }
 
     private boolean isNearEditorCenter(int position, int size, int screenSize) {

@@ -116,10 +116,12 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
         drawCenteredString(fontRendererObj, "Ghost Bridge Coach Config", width / 2, 20, 0xFFFFFF);
         drawCenteredString(fontRendererObj, dirty ? "Unsaved changes" : "Synced with in-game panel settings",
                 width / 2, 36, dirty ? 0xFFDA8A : 0x9FA7B3);
-        drawCenteredString(fontRendererObj, "Guided family: Speed Bridge", width / 2, 48, 0x9FA7B3);
         drawCenteredString(fontRendererObj,
-            config != null && config.hasMarkedStartPoint() ? "Marked start point: set" : "Marked start point: missing",
-            width / 2, 60, config != null && config.hasMarkedStartPoint() ? 0x8BE39A : 0xFFB36B);
+            "Open UI key: " + getOpenUiKeyText(),
+            width / 2, 48, 0x9FA7B3);
+        drawCenteredString(fontRendererObj,
+            "Preset hotkeys are edited inside the in-game panel Keybinds section.",
+            width / 2, 60, 0x9FA7B3);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
@@ -271,6 +273,21 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
         reviewSegmentSeconds = 3;
         debugLoggingEnabled = false;
         developerModeEnabled = false;
+    }
+
+    private String getOpenUiKeyText() {
+        GhostBridgeCoach mod = GhostBridgeCoach.getInstance();
+        if (mod != null && mod.getKeybinds() != null) {
+            return mod.getKeybinds().getOpenPanelKeyName();
+        }
+        if (config == null) {
+            return "=";
+        }
+        String keyName = org.lwjgl.input.Keyboard.getKeyName(config.getOpenPanelKeyCode());
+        if (keyName == null || keyName.trim().isEmpty()) {
+            return "Key " + config.getOpenPanelKeyCode();
+        }
+        return "EQUALS".equalsIgnoreCase(keyName) ? "=" : keyName;
     }
 
     private float cycleFloat(float current, float[] options, boolean reverse) {
