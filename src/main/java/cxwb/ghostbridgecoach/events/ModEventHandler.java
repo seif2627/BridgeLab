@@ -13,6 +13,7 @@ import cxwb.ghostbridgecoach.features.DevRecorder;
 import cxwb.ghostbridgecoach.features.DetectionEngine;
 import cxwb.ghostbridgecoach.features.DetectionEngine.DebugSnapshot;
 import cxwb.ghostbridgecoach.features.DetectionEngine.PlacementEvent;
+import cxwb.ghostbridgecoach.features.PracticeHelper;
 import cxwb.ghostbridgecoach.features.SessionRecorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -36,6 +37,7 @@ public class ModEventHandler {
     private final DevRecorder devRecorder;
     private final ModConfig config;
     private final LiveHudRenderer hudRenderer;
+    private final PracticeHelper practiceHelper;
 
     private long tickCounter;
     private boolean previousUseItemDown;
@@ -48,6 +50,7 @@ public class ModEventHandler {
         this.config = config;
         this.config.hideRuntimeOverlays();
         this.hudRenderer = new LiveHudRenderer(engine, config);
+        this.practiceHelper = new PracticeHelper(config, engine);
     }
 
     /**
@@ -87,6 +90,13 @@ public class ModEventHandler {
             }
             if (config.isDeveloperModeEnabled() && devRecorder.isRecording()) {
                 devRecorder.recordPlacement(placementEvent);
+            }
+        }
+
+        if (engine.consumeGuidedAutoReturnRequest()) {
+            boolean autoReturnSuccess = practiceHelper.autoReturnToMarkedStart();
+            if (config.isDebugLoggingEnabled()) {
+                LOGGER.info("GhostBridgeCoach guided auto return {}", autoReturnSuccess ? "completed" : "failed");
             }
         }
 

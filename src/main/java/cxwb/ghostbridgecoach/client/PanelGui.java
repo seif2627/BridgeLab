@@ -234,7 +234,7 @@ public class PanelGui extends GuiScreen {
         this.recorder = recorder;
         this.devRecorder = devRecorder;
         this.config = config;
-        this.practiceHelper = new PracticeHelper(config);
+        this.practiceHelper = new PracticeHelper(config, engine);
         this.blurController = new BlurController();
     }
 
@@ -561,7 +561,7 @@ public class PanelGui extends GuiScreen {
         drawTrainingModeCard(theme, x, cursorY, width, mouseX, mouseY);
         cursorY += getTrainingModeCardHeight(width) + UiTheme.SECTION_GAP;
 
-        drawCard(theme, x, cursorY, width, 120, "Quick World Tools");
+        drawCard(theme, x, cursorY, width, 146, "Quick World Tools");
         drawButton(theme, x + 14, cursorY + 28, 86, 20, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
         drawButton(theme, x + 106, cursorY + 28, 64, 20, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 176, cursorY + 28, 76, 20, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
@@ -570,9 +570,10 @@ public class PanelGui extends GuiScreen {
         drawButton(theme, x + 106, cursorY + 54, 96, 20, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 208, cursorY + 54, 84, 20, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 298, cursorY + 54, 92, 20, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
-        drawWrappedText("Singleplayer only. Mark Start now saves a persistent return and respawn point for practice recovery after death.",
-            x + 14, cursorY + 82, width - 28, theme.muted);
-        cursorY += 120 + UiTheme.SECTION_GAP;
+        drawButton(theme, x + 14, cursorY + 80, 110, 20, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
+        drawWrappedText("Singleplayer only. Mark Start updates respawn and clears tracked drill blocks. Reset Drill clears the current guided practice lane and sends you back to start.",
+            x + 14, cursorY + 108, width - 28, theme.muted);
+        cursorY += 146 + UiTheme.SECTION_GAP;
 
         String hint = engine.getHintText();
         int hintHeight = Math.max(74, 34 + getWrappedHeight(hint, width - 28));
@@ -665,7 +666,7 @@ public class PanelGui extends GuiScreen {
         int cursorY = y;
         String coachStatus = engine.getCoachStatusText();
         String coachTarget = engine.getCoachTargetText();
-        String coachLegend = "Green ghost = ready. Amber = wait. Red = blocked or not yet readable.";
+        String coachLegend = "Green ghost = current next block. Blue ghost = later in the set. Amber = wait. Red = blocked.";
         int coachBodyHeight = getWrappedHeight(coachStatus, width - 28)
             + getWrappedHeight(coachTarget, width - 28)
             + getWrappedHeight(coachLegend, width - 28);
@@ -700,7 +701,7 @@ public class PanelGui extends GuiScreen {
             x + 14, cursorY + 74, width - 28, theme.muted);
         cursorY += settingsCardHeight + UiTheme.SECTION_GAP;
 
-        drawCard(theme, x, cursorY, width, 120, "Practice Setup");
+        drawCard(theme, x, cursorY, width, 146, "Practice Setup");
         drawButton(theme, x + 14, cursorY + 28, 86, 20, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, true);
         drawButton(theme, x + 106, cursorY + 28, 64, 20, "Day", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 176, cursorY + 28, 76, 20, "Clear", ButtonStyle.SECONDARY, mouseX, mouseY, true);
@@ -709,9 +710,10 @@ public class PanelGui extends GuiScreen {
         drawButton(theme, x + 106, cursorY + 54, 96, 20, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 208, cursorY + 54, 84, 20, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 298, cursorY + 54, 92, 20, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY, config.hasMarkedStartPoint());
-        drawWrappedText("Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear.",
-            x + 14, cursorY + 82, width - 28, theme.muted);
-        cursorY += 120 + UiTheme.SECTION_GAP;
+        drawButton(theme, x + 14, cursorY + 80, 110, 20, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY, config.hasMarkedStartPoint());
+        drawWrappedText("Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear. Reset Drill clears tracked practice blocks tied to this anchor.",
+            x + 14, cursorY + 108, width - 28, theme.muted);
+        cursorY += 146 + UiTheme.SECTION_GAP;
 
         int sessionIntroHeight = Math.max(74, 34 + getWrappedHeight(
             "Switch to Session to start a named practice recording and review the timeline of your current run.",
@@ -1395,6 +1397,8 @@ public class PanelGui extends GuiScreen {
             practiceHelper.showResult(practiceHelper.markStartPoint());
         } else if (isInside(mouseX, mouseY, 298, toolsY + 54, 92, 20) && config.hasMarkedStartPoint()) {
             practiceHelper.showResult(practiceHelper.resetToMarkedStart());
+        } else if (isInside(mouseX, mouseY, 14, toolsY + 80, 110, 20) && config.hasMarkedStartPoint()) {
+            practiceHelper.showResult(practiceHelper.resetGuidedDrill());
         }
     }
 
@@ -1402,7 +1406,7 @@ public class PanelGui extends GuiScreen {
         int width = getViewportWidth();
         String coachStatus = engine.getCoachStatusText();
         String coachTarget = engine.getCoachTargetText();
-        String coachLegend = "Green ghost = ready. Amber = wait. Red = blocked or not yet readable.";
+        String coachLegend = "Green ghost = current next block. Blue ghost = later in the set. Amber = wait. Red = blocked.";
         int coachCardHeight = Math.max(150, 78 + getWrappedHeight(coachStatus, width - 28)
             + getWrappedHeight(coachTarget, width - 28)
             + getWrappedHeight(coachLegend, width - 28));
@@ -1443,6 +1447,8 @@ public class PanelGui extends GuiScreen {
             practiceHelper.showResult(practiceHelper.markStartPoint());
         } else if (isInside(mouseX, mouseY, 298, toolsY + 54, 92, 20) && config.hasMarkedStartPoint()) {
             practiceHelper.showResult(practiceHelper.resetToMarkedStart());
+        } else if (isInside(mouseX, mouseY, 14, toolsY + 80, 110, 20) && config.hasMarkedStartPoint()) {
+            practiceHelper.showResult(practiceHelper.resetGuidedDrill());
         }
     }
 

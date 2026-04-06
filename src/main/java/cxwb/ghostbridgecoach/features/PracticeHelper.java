@@ -4,10 +4,12 @@ import cxwb.ghostbridgecoach.config.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.command.ICommandManager;
 import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.util.BlockPos;
 import net.minecraft.world.storage.ISaveHandler;
 import net.minecraft.util.ChatComponentText;
 
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -17,10 +19,12 @@ public class PracticeHelper {
 
     private final Minecraft mc;
     private final ModConfig config;
+    private final DetectionEngine engine;
 
-    public PracticeHelper(ModConfig config) {
+    public PracticeHelper(ModConfig config, DetectionEngine engine) {
         this.mc = Minecraft.getMinecraft();
         this.config = config;
+        this.engine = engine;
     }
 
     public void syncWorldContext() {
@@ -113,9 +117,15 @@ public class PracticeHelper {
 
     public Result markStartPoint() {
         syncWorldContext();
+        IntegratedServer server = getIntegratedServer();
         if (mc.thePlayer == null) {
             return Result.failure("No player available to mark a start point.");
         }
+        if (server == null) {
+            return Result.failure("Mark Start is singleplayer only.");
+        }
+
+        int clearedBlocks = clearTrackedGuidedPracticeBlocks(server);
 
         config.setMarkedStartPoint(
             mc.thePlayer.posX,
@@ -123,11 +133,56 @@ public class PracticeHelper {
             mc.thePlayer.posZ,
             mc.thePlayer.rotationYaw,
             mc.thePlayer.rotationPitch);
+        if (engine != null) {
+            engine.onMarkedStartPointChanged();
+        }
         updateSpawnToMarkedStart();
-        return Result.success("Marked the current location as the practice start point and updated the practice respawn point.");
+        return Result.success(clearedBlocks > 0
+            ? "Marked the practice start point, updated respawn, and cleared " + clearedBlocks + " tracked drill blocks."
+            : "Marked the current location as the practice start point and updated the practice respawn point.");
     }
 
     public Result resetToMarkedStart() {
+        return resetToMarkedStart(false);
+    }
+
+    public Result resetGuidedDrill() {
+        syncWorldContext();
+        IntegratedServer server = getIntegratedServer();
+        if (server == null || mc.thePlayer == null) {
+            return Result.failure("Reset Drill is singleplayer only.");
+        }
+        if (!config.hasMarkedStartPoint()) {
+            return Result.failure("Mark a start point first.");
+        }
+
+        int clearedBlocks = clearTrackedGuidedPracticeBlocks(server);
+        if (engine != null) {
+            engine.resetGuidedDrillState(true);
+        }
+        Result teleportResult = teleportToMarkedStart(server, false);
+        if (!teleportResult.success) {
+            return teleportResult;
+        }
+        return Result.success(clearedBlocks > 0
+            ? "Reset the guided drill, cleared " + clearedBlocks + " tracked practice blocks, and returned to start."
+            : "Reset the guided drill and returned to the marked practice start point.");
+    }
+
+    public boolean autoReturnToMarkedStart() {
+        syncWorldContext();
+        IntegratedServer server = getIntegratedServer();
+        if (server == null || mc.thePlayer == null || !config.hasMarkedStartPoint()) {
+            return false;
+        }
+        Result result = teleportToMarkedStart(server, true);
+        if (result.success && engine != null) {
+            engine.onGuidedAutoReturnedToStart();
+        }
+        return result.success;
+    }
+
+    private Result resetToMarkedStart(boolean automatic) {
         syncWorldContext();
         IntegratedServer server = getIntegratedServer();
         if (server == null || mc.thePlayer == null) {
@@ -137,6 +192,14 @@ public class PracticeHelper {
             return Result.failure("Mark a start point first.");
         }
 
+        Result result = teleportToMarkedStart(server, automatic);
+        if (result.success && engine != null) {
+            engine.resetGuidedDrillState(false);
+        }
+        return result;
+    }
+
+    private Result teleportToMarkedStart(IntegratedServer server, boolean automatic) {
         String command = String.format(Locale.US, "tp %s %.2f %.2f %.2f %.2f %.2f",
             mc.thePlayer.getName(),
             config.getMarkedStartX(),
@@ -146,7 +209,9 @@ public class PracticeHelper {
             config.getMarkedStartPitch());
         execute(server.getCommandManager(), server, command);
         updateSpawnToMarkedStart();
-        return Result.success("Returned to the marked practice start point.");
+        return Result.success(automatic
+            ? "Auto returned to the marked practice start point."
+            : "Returned to the marked practice start point.");
     }
 
     public Result clearMarkedStartPoint() {
@@ -155,6 +220,9 @@ public class PracticeHelper {
             return Result.failure("No marked practice start point to clear.");
         }
         config.clearMarkedStartPoint();
+        if (engine != null) {
+            engine.onMarkedStartPointChanged();
+        }
         return Result.success("Cleared the marked practice start point.");
     }
 
@@ -182,6 +250,27 @@ public class PracticeHelper {
         if (commandManager != null) {
             commandManager.executeCommand(server, command);
         }
+    }
+
+    private int clearTrackedGuidedPracticeBlocks(IntegratedServer server) {
+        if (engine == null || server == null) {
+            return 0;
+        }
+
+        List<BlockPos> trackedBlocks = engine.getTrackedGuidedPracticeBlocksSnapshot();
+        if (trackedBlocks.isEmpty()) {
+            return 0;
+        }
+
+        ICommandManager commandManager = server.getCommandManager();
+        for (BlockPos blockPos : trackedBlocks) {
+            execute(commandManager, server, String.format(Locale.US, "setblock %d %d %d air 0 replace",
+                Integer.valueOf(blockPos.getX()),
+                Integer.valueOf(blockPos.getY()),
+                Integer.valueOf(blockPos.getZ())));
+        }
+        engine.clearTrackedGuidedPracticeBlocks();
+        return trackedBlocks.size();
     }
 
     private void updateSpawnToMarkedStart() {
