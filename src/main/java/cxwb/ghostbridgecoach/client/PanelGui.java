@@ -726,8 +726,8 @@ public class PanelGui extends GuiScreen {
 
     private int getTrainingModeCardHeight(int width) {
         String note = getTrainingModeStatusText();
-        int noteY = config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 162 : 96;
-        return Math.max(config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 198 : 132,
+        int noteY = config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 186 : 96;
+        return Math.max(config.getCoachingMode() == ModConfig.CoachingMode.GUIDED ? 222 : 132,
             noteY + getWrappedHeight(note, width - 28) + 14);
     }
 
@@ -768,6 +768,7 @@ public class PanelGui extends GuiScreen {
         int noteY;
         if (config.getCoachingMode() == ModConfig.CoachingMode.GUIDED) {
             int optionWidth = (innerWidth - 4) / 2;
+            boolean jumpSelectorEnabled = config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP;
             drawStatPair(theme, x + 14, y + 92, innerWidth, "Family",
                 config.getGuidedTrainingFamily().getDisplayName(), theme.text);
             drawButton(theme, x + 14, y + 112, optionWidth, 20, "Straight",
@@ -786,7 +787,14 @@ public class PanelGui extends GuiScreen {
                 config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP
                     ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
-            noteY = y + 162;
+            drawButton(theme, x + 14, y + 160, 20, 20, "-", ButtonStyle.SECONDARY,
+                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 1);
+            drawButton(theme, x + 38, y + 160, innerWidth - 48, 20,
+                "Blocks Before Jump: " + config.getGuidedBlocksBeforeJump(),
+                ButtonStyle.SECONDARY, mouseX, mouseY, false);
+            drawButton(theme, x + 14 + innerWidth - 20, y + 160, 20, 20, "+", ButtonStyle.SECONDARY,
+                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 5);
+            noteY = y + 186;
         } else {
             noteY = y + 96;
         }
@@ -822,6 +830,7 @@ public class PanelGui extends GuiScreen {
         }
 
         int optionWidth = (innerWidth - 4) / 2;
+        boolean jumpSelectorEnabled = config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP;
         if (isInside(mouseX, mouseY, 14, cardY + 112, optionWidth, 20)) {
             config.setGuidedSpeedVariantGroup(ModConfig.GuidedSpeedVariantGroup.STRAIGHT);
             return true;
@@ -836,6 +845,16 @@ public class PanelGui extends GuiScreen {
         }
         if (isInside(mouseX, mouseY, 18 + optionWidth, cardY + 136, optionWidth, 20)) {
             config.setGuidedSpeedMutation(ModConfig.GuidedSpeedMutation.JUMP);
+            return true;
+        }
+        if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 1
+            && isInside(mouseX, mouseY, 14, cardY + 160, 20, 20)) {
+            config.setGuidedBlocksBeforeJump(config.getGuidedBlocksBeforeJump() - 1);
+            return true;
+        }
+        if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 5
+            && isInside(mouseX, mouseY, 14 + innerWidth - 20, cardY + 160, 20, 20)) {
+            config.setGuidedBlocksBeforeJump(config.getGuidedBlocksBeforeJump() + 1);
             return true;
         }
         return false;

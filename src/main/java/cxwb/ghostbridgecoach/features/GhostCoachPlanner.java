@@ -317,6 +317,54 @@ public final class GhostCoachPlanner {
         );
     }
 
+    public CoachPlan buildGuidedPreviewPlan(List<BlockPos> ghosts,
+                                            SpeedBridgePatterns.Direction direction,
+                                            boolean jumpSelected,
+                                            long currentTime,
+                                            String summary) {
+        if (ghosts == null || ghosts.isEmpty() || direction == null) {
+            return CoachPlan.none(summary == null ? "Guided speed preview unavailable." : summary);
+        }
+
+        return new CoachPlan(
+            mapGuidedDirectionPattern(direction, jumpSelected),
+            new ArrayList<BlockPos>(ghosts),
+            direction.getStepDx(),
+            direction.getStepDy(),
+            direction.getStepDz(),
+            true,
+            summary == null ? "Guided speed preview locked." : summary,
+            currentTime
+        );
+    }
+
+    private CoachPattern mapGuidedDirectionPattern(SpeedBridgePatterns.Direction direction, boolean jumpSelected) {
+        if (direction == null) {
+            return CoachPattern.NONE;
+        }
+
+        switch (direction) {
+            case FORWARD:
+                return jumpSelected ? CoachPattern.SPEED_FORWARD_JUMP : CoachPattern.SPEED_FORWARD;
+            case BACKWARD:
+                return jumpSelected ? CoachPattern.SPEED_BACKWARD_JUMP : CoachPattern.SPEED_BACKWARD;
+            case LEFT:
+                return jumpSelected ? CoachPattern.SPEED_LEFT_JUMP : CoachPattern.SPEED_LEFT;
+            case RIGHT:
+                return jumpSelected ? CoachPattern.SPEED_RIGHT_JUMP : CoachPattern.SPEED_RIGHT;
+            case DIAGONAL_FORWARD_LEFT:
+                return jumpSelected ? CoachPattern.SPEED_DIAGONAL_FORWARD_LEFT_JUMP : CoachPattern.SPEED_DIAGONAL_FORWARD_LEFT;
+            case DIAGONAL_FORWARD_RIGHT:
+                return jumpSelected ? CoachPattern.SPEED_DIAGONAL_FORWARD_RIGHT_JUMP : CoachPattern.SPEED_DIAGONAL_FORWARD_RIGHT;
+            case DIAGONAL_BACK_LEFT:
+                return jumpSelected ? CoachPattern.SPEED_DIAGONAL_BACK_LEFT_JUMP : CoachPattern.SPEED_DIAGONAL_BACK_LEFT;
+            case DIAGONAL_BACK_RIGHT:
+                return jumpSelected ? CoachPattern.SPEED_DIAGONAL_BACK_RIGHT_JUMP : CoachPattern.SPEED_DIAGONAL_BACK_RIGHT;
+            default:
+                return CoachPattern.NONE;
+        }
+    }
+
     private CoachPattern mapExactSpeedPattern(SpeedBridgePatterns.Pattern pattern) {
         if (pattern == null) {
             return CoachPattern.NONE;

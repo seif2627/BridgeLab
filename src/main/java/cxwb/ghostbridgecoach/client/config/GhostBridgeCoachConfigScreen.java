@@ -33,11 +33,13 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
     private static final int BUTTON_DEVELOPER_MODE = 13;
     private static final int BUTTON_GUIDED_VARIANT = 14;
     private static final int BUTTON_GUIDED_MUTATION = 15;
+    private static final int BUTTON_GUIDED_BLOCKS_BEFORE_JUMP = 16;
 
     private static final float[] HUD_SCALE_OPTIONS = {0.75F, 1.0F, 1.25F, 1.5F};
     private static final long[] TARGET_INTERVAL_OPTIONS = {150L, 175L, 200L, 225L, 250L, 275L, 300L, 350L};
     private static final double[] TOLERANCE_OPTIONS = {0.10D, 0.15D, 0.20D, 0.25D, 0.30D, 0.35D};
     private static final int[] REVIEW_SEGMENT_OPTIONS = {1, 2, 3, 4, 5, 6, 8};
+    private static final int[] GUIDED_BLOCKS_BEFORE_JUMP_OPTIONS = {1, 2, 3, 4, 5};
 
     private static final int BUTTON_SAVE = 1000;
     private static final int BUTTON_BACK = 1001;
@@ -53,6 +55,7 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
     private ModConfig.CoachingMode coachingMode;
     private ModConfig.GuidedSpeedVariantGroup guidedSpeedVariantGroup;
     private ModConfig.GuidedSpeedMutation guidedSpeedMutation;
+    private int guidedBlocksBeforeJump;
     private boolean cueSoundEnabled;
     private long targetIntervalMs;
     private double tolerancePercent;
@@ -91,13 +94,15 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
             "Guided Variant: " + guidedSpeedVariantGroup.getDisplayName()));
         buttonList.add(new GuiButton(BUTTON_GUIDED_MUTATION, rightX, y + 72, buttonWidth, buttonHeight,
             "Guided Mutation: " + guidedSpeedMutation.getDisplayName()));
-        buttonList.add(new GuiButton(BUTTON_TARGET_INTERVAL, leftX, y + 96, buttonWidth, buttonHeight, "Target Interval: " + targetIntervalMs));
-        buttonList.add(new GuiButton(BUTTON_TOLERANCE, rightX, y + 96, buttonWidth, buttonHeight, "Tolerance: " + tolerancePercent));
-        buttonList.add(new GuiButton(BUTTON_THEME, leftX, y + 120, buttonWidth, buttonHeight, "Theme: " + theme));
-        buttonList.add(new GuiButton(BUTTON_BLUR, rightX, y + 120, buttonWidth, buttonHeight, "Blur: " + blurEnabled));
-        buttonList.add(new GuiButton(BUTTON_REVIEW_SEGMENT, leftX, y + 144, buttonWidth, buttonHeight, "Review Segment: " + reviewSegmentSeconds));
-        buttonList.add(new GuiButton(BUTTON_DEBUG_LOGGING, rightX, y + 144, buttonWidth, buttonHeight, "Debug Logging: " + debugLoggingEnabled));
-        buttonList.add(new GuiButton(BUTTON_DEVELOPER_MODE, leftX, y + 168, buttonWidth, buttonHeight, "Developer Mode: " + developerModeEnabled));
+        buttonList.add(new GuiButton(BUTTON_GUIDED_BLOCKS_BEFORE_JUMP, leftX, y + 96, buttonWidth, buttonHeight,
+            "Blocks Before Jump: " + guidedBlocksBeforeJump));
+        buttonList.add(new GuiButton(BUTTON_TARGET_INTERVAL, rightX, y + 96, buttonWidth, buttonHeight, "Target Interval: " + targetIntervalMs));
+        buttonList.add(new GuiButton(BUTTON_TOLERANCE, leftX, y + 120, buttonWidth, buttonHeight, "Tolerance: " + tolerancePercent));
+        buttonList.add(new GuiButton(BUTTON_THEME, rightX, y + 120, buttonWidth, buttonHeight, "Theme: " + theme));
+        buttonList.add(new GuiButton(BUTTON_BLUR, leftX, y + 144, buttonWidth, buttonHeight, "Blur: " + blurEnabled));
+        buttonList.add(new GuiButton(BUTTON_REVIEW_SEGMENT, rightX, y + 144, buttonWidth, buttonHeight, "Review Segment: " + reviewSegmentSeconds));
+        buttonList.add(new GuiButton(BUTTON_DEBUG_LOGGING, leftX, y + 168, buttonWidth, buttonHeight, "Debug Logging: " + debugLoggingEnabled));
+        buttonList.add(new GuiButton(BUTTON_DEVELOPER_MODE, rightX, y + 168, buttonWidth, buttonHeight, "Developer Mode: " + developerModeEnabled));
 
         int footerY = height - 60;
         buttonList.add(new GuiButton(BUTTON_SAVE, leftX, footerY, buttonWidth, buttonHeight, "Save"));
@@ -169,6 +174,9 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
             case BUTTON_GUIDED_MUTATION:
                 guidedSpeedMutation = cycleGuidedSpeedMutation(guidedSpeedMutation, reverse);
                 break;
+            case BUTTON_GUIDED_BLOCKS_BEFORE_JUMP:
+                guidedBlocksBeforeJump = cycleInt(guidedBlocksBeforeJump, GUIDED_BLOCKS_BEFORE_JUMP_OPTIONS, reverse);
+                break;
             case BUTTON_TARGET_INTERVAL:
                 targetIntervalMs = cycleLong(targetIntervalMs, TARGET_INTERVAL_OPTIONS, reverse);
                 break;
@@ -210,6 +218,7 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
         coachingMode = config.getCoachingMode();
         guidedSpeedVariantGroup = config.getGuidedSpeedVariantGroup();
         guidedSpeedMutation = config.getGuidedSpeedMutation();
+        guidedBlocksBeforeJump = config.getGuidedBlocksBeforeJump();
         cueSoundEnabled = config.isCueSoundEnabled();
         targetIntervalMs = config.getTargetIntervalMs();
         tolerancePercent = config.getTolerancePercent();
@@ -232,6 +241,7 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
         config.setCoachingMode(coachingMode);
         config.setGuidedSpeedVariantGroup(guidedSpeedVariantGroup);
         config.setGuidedSpeedMutation(guidedSpeedMutation);
+        config.setGuidedBlocksBeforeJump(guidedBlocksBeforeJump);
         config.setCueSoundEnabled(cueSoundEnabled);
         config.setTargetIntervalMs(targetIntervalMs);
         config.setTolerancePercent(tolerancePercent);
@@ -252,6 +262,7 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
         coachingMode = ModConfig.CoachingMode.OFF;
         guidedSpeedVariantGroup = ModConfig.GuidedSpeedVariantGroup.STRAIGHT;
         guidedSpeedMutation = ModConfig.GuidedSpeedMutation.NORMAL;
+        guidedBlocksBeforeJump = 2;
         cueSoundEnabled = true;
         targetIntervalMs = 200L;
         tolerancePercent = 0.20D;

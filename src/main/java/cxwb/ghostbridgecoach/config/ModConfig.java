@@ -166,6 +166,7 @@ public class ModConfig {
     private GuidedTrainingFamily guidedTrainingFamily = GuidedTrainingFamily.SPEED;
     private GuidedSpeedVariantGroup guidedSpeedVariantGroup = GuidedSpeedVariantGroup.STRAIGHT;
     private GuidedSpeedMutation guidedSpeedMutation = GuidedSpeedMutation.NORMAL;
+    private int guidedBlocksBeforeJump = 2;
     private boolean cueSoundEnabled = true;
     private long targetIntervalMs = 250L;
     private double tolerancePercent = 0.20D;
@@ -215,6 +216,7 @@ public class ModConfig {
         guidedTrainingFamily = GuidedTrainingFamily.SPEED;
         guidedSpeedVariantGroup = GuidedSpeedVariantGroup.STRAIGHT;
         guidedSpeedMutation = GuidedSpeedMutation.NORMAL;
+        guidedBlocksBeforeJump = 2;
         cueSoundEnabled = true;
         targetIntervalMs = 250L;
         tolerancePercent = 0.20D;
@@ -296,6 +298,7 @@ public class ModConfig {
             GuidedSpeedVariantGroup.STRAIGHT);
         guidedSpeedMutation = GuidedSpeedMutation.fromString(properties.getProperty("guidedSpeedMutation"),
             GuidedSpeedMutation.NORMAL);
+        guidedBlocksBeforeJump = clampGuidedBlocksBeforeJump(getInt(properties, "guidedBlocksBeforeJump", 2));
         cueSoundEnabled = getBoolean(properties, "cueSoundEnabled", true);
         targetIntervalMs = clampTarget(getLong(properties, "targetIntervalMs", 250L));
         tolerancePercent = clampTolerance(getDouble(properties, "tolerancePercent", 0.20D));
@@ -347,6 +350,7 @@ public class ModConfig {
         properties.setProperty("guidedTrainingFamily", guidedTrainingFamily.getId());
         properties.setProperty("guidedSpeedVariantGroup", guidedSpeedVariantGroup.getId());
         properties.setProperty("guidedSpeedMutation", guidedSpeedMutation.getId());
+        properties.setProperty("guidedBlocksBeforeJump", Integer.toString(guidedBlocksBeforeJump));
         properties.setProperty("cueSoundEnabled", Boolean.toString(cueSoundEnabled));
         properties.setProperty("targetIntervalMs", Long.toString(targetIntervalMs));
         properties.setProperty("tolerancePercent", Double.toString(tolerancePercent));
@@ -419,12 +423,25 @@ public class ModConfig {
         save();
     }
 
+    public int getGuidedBlocksBeforeJump() {
+        return guidedBlocksBeforeJump;
+    }
+
+    public void setGuidedBlocksBeforeJump(int guidedBlocksBeforeJump) {
+        this.guidedBlocksBeforeJump = clampGuidedBlocksBeforeJump(guidedBlocksBeforeJump);
+        save();
+    }
+
     public String getGuidedTrainingDisplayName() {
-        return guidedTrainingFamily.getDisplayName()
+        String displayName = guidedTrainingFamily.getDisplayName()
             + " "
             + guidedSpeedVariantGroup.getDisplayName()
             + " "
             + guidedSpeedMutation.getDisplayName();
+        if (guidedSpeedMutation == GuidedSpeedMutation.JUMP) {
+            displayName += " (" + guidedBlocksBeforeJump + " before jump)";
+        }
+        return displayName;
     }
 
     public File getConfigDirectory() {
@@ -768,6 +785,10 @@ public class ModConfig {
 
     private int clampPanelWidth(int width) {
         return Math.max(UiTheme.MIN_PANEL_WIDTH, width);
+    }
+
+    private int clampGuidedBlocksBeforeJump(int value) {
+        return Math.max(1, Math.min(5, value));
     }
 
     private int clampPanelHeight(int height) {
