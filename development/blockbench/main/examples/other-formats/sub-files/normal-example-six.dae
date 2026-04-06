@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <asset>
+    <contributor>
+      <author>Blockbench user</author>
+      <authoring_tool>Blockbench</authoring_tool>
+    </contributor>
+    <created>2026-04-06T08:00:33.270Z</created>
+    <modified>2026-04-06T08:00:33.270Z</modified>
+    <unit name="meter" meter="1.0"/>
+    <up_axis>Y_UP</up_axis>
+  </asset>
+  <library_effects>
+    <effect id="Material_0-effect">
+      <profile_COMMON>
+        <newparam sid="Image_0-surface">
+          <surface type="2D">
+            <init_from>Image_0</init_from>
+          </surface>
+        </newparam>
+        <newparam sid="Image_0-sampler">
+          <sampler2D>
+            <source>Image_0-surface</source>
+          </sampler2D>
+        </newparam>
+        <technique sid="common">
+          <lambert>
+            <emission>
+              <color sid="emission">0 0 0 1</color>
+            </emission>
+            <diffuse>
+              <texture texture="Image_0-sampler" texcoord="UVMap"/>
+            </diffuse>
+            <index_of_refraction>
+              <float sid="ior">1.45</float>
+            </index_of_refraction>
+          </lambert>
+        </technique>
+      </profile_COMMON>
+    </effect>
+    <effect id="Material_1-effect">
+      <profile_COMMON>
+        <newparam sid="Image_1-surface">
+          <surface type="2D">
+            <init_from>Image_1</init_from>
+          </surface>
+        </newparam>
+        <newparam sid="Image_1-sampler">
+          <sampler2D>
+            <source>Image_1-surface</source>
+          </sampler2D>
+        </newparam>
+        <technique sid="common">
+          <lambert>
+            <emission>
+              <color sid="emission">0 0 0 1</color>
+            </emission>
+            <diffuse>
+              <texture texture="Image_1-sampler" texcoord="UVMap"/>
+            </diffuse>
+            <index_of_refraction>
+              <float sid="ior">1.45</float>
+            </index_of_refraction>
+          </lambert>
+        </technique>
+      </profile_COMMON>
+    </effect>
+  </library_effects>
+  <library_images>
+    <image id="Image_0" name="Image_0">
+      <init_from>white_wool_ghost.png</init_from>
+    </image>
+    <image id="Image_1" name="Image_1">
+      <init_from>white_wool_normal.png</init_from>
+    </image>
+  </library_images>
+  <library_materials>
+    <material id="Material_0-material" name="Material_0">
+      <instance_effect url="#Material_0-effect"/>
+    </material>
+    <material id="Material_1-material" name="Material_1">
+      <instance_effect url="#Material_1-effect"/>
+    </material>
+  </library_materials>
+  <library_geometries>
+    <geometry id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh" name="cube">
+      <mesh>
+        <source id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-positions">
+          <float_array id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-positions-array" count="24">0.0625 0.0625 0.0625 0.0625 0.0625 0 0.0625 0 0.0625 0.0625 0 0 0 0.0625 0 0 0.0625 0.0625 0 0 0 0 0 0.0625</float_array>
+          <technique_common>
+            <accessor source="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-positions-array" count="8" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-normals">
+          <float_array id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-normals-array" count="18">0 0 -1 1 0 0 0 0 1 -1 0 0 0 1 0 0 -1 0</float_array>
+          <technique_common>
+            <accessor source="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-normals-array" count="6" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-map-0">
+          <float_array id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-map-0-array" count="48">0 1 0.25 1 0.25 0.75 0 0.75 0 0.75 0.25 0.75 0.25 0.5 0 0.5 0.25 1 0.5 1 0.5 0.75 0.25 0.75 0.25 0.75 0.5 0.75 0.5 0.5 0.25 0.5 0.25 0.25 0 0.25 0 0.5 0.25 0.5 0.75 1 0.5 1 0.5 0.75 0.75 0.75</float_array>
+          <technique_common>
+            <accessor source="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-map-0-array" count="24" stride="2">
+              <param name="S" type="float"/>
+              <param name="T" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-vertices">
+          <input semantic="POSITION" source="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-positions"/>
+        </vertices>
+        <polylist material="Material_0-material" count="6">
+          <input semantic="VERTEX" source="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-vertices" offset="0"/>
+          <input semantic="NORMAL" source="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-normals" offset="1"/>
+          <input semantic="TEXCOORD" source="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh-map-0" offset="2" set="0"/>
+          <vcount>4 4 4 4 4 4</vcount>
+          <p>3 0 3 6 0 2 4 0 1 1 0 0 2 1 7 3 1 6 1 1 5 0 1 4 7 2 11 2 2 10 0 2 9 5 2 8 6 3 15 7 3 14 5 3 13 4 3 12 5 4 19 0 4 18 1 4 17 4 4 16 6 5 23 3 5 22 2 5 21 7 5 20</p>
+        </polylist>
+      </mesh>
+    </geometry>
+    <geometry id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh" name="cube">
+      <mesh>
+        <source id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-positions">
+          <float_array id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-positions-array" count="24">0.0625 0.0625 0.0625 0.0625 0.0625 0 0.0625 0 0.0625 0.0625 0 0 0 0.0625 0 0 0.0625 0.0625 0 0 0 0 0 0.0625</float_array>
+          <technique_common>
+            <accessor source="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-positions-array" count="8" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-normals">
+          <float_array id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-normals-array" count="18">0 0 -1 1 0 0 0 0 1 -1 0 0 0 1 0 0 -1 0</float_array>
+          <technique_common>
+            <accessor source="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-normals-array" count="6" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-map-0">
+          <float_array id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-map-0-array" count="48">0 1 0.25 1 0.25 0.75 0 0.75 0 0.75 0.25 0.75 0.25 0.5 0 0.5 0.25 1 0.5 1 0.5 0.75 0.25 0.75 0.25 0.75 0.5 0.75 0.5 0.5 0.25 0.5 0.25 0.25 0 0.25 0 0.5 0.25 0.5 0.75 1 0.5 1 0.5 0.75 0.75 0.75</float_array>
+          <technique_common>
+            <accessor source="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-map-0-array" count="24" stride="2">
+              <param name="S" type="float"/>
+              <param name="T" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-vertices">
+          <input semantic="POSITION" source="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-positions"/>
+        </vertices>
+        <polylist material="Material_1-material" count="6">
+          <input semantic="VERTEX" source="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-vertices" offset="0"/>
+          <input semantic="NORMAL" source="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-normals" offset="1"/>
+          <input semantic="TEXCOORD" source="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh-map-0" offset="2" set="0"/>
+          <vcount>4 4 4 4 4 4</vcount>
+          <p>3 0 3 6 0 2 4 0 1 1 0 0 2 1 7 3 1 6 1 1 5 0 1 4 7 2 11 2 2 10 0 2 9 5 2 8 6 3 15 7 3 14 5 3 13 4 3 12 5 4 19 0 4 18 1 4 17 4 4 16 6 5 23 3 5 22 2 5 21 7 5 20</p>
+        </polylist>
+      </mesh>
+    </geometry>
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="Scene" name="Scene">
+      <node id="fdfd357a-486c-88d3-391a-145d2b7397d2" name="cube" type="NODE">
+        <scale sid="scale">1 1 1</scale>
+        <translate sid="location">0.0625 0 0</translate>
+        <rotate sid="rotationZ">0 0 1 0</rotate>
+        <rotate sid="rotationY">0 1 0 0</rotate>
+        <rotate sid="rotationX">1 0 0 0</rotate>
+        <instance_geometry url="#fdfd357a-486c-88d3-391a-145d2b7397d2-mesh" name="cube">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="Material_0-material" target="#Material_0-material">
+                <bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/>
+              </instance_material>
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+      </node>
+      <node id="0e1d7d81-0559-cee3-5d80-0a7284fda890" name="cube" type="NODE">
+        <scale sid="scale">1 1 1</scale>
+        <translate sid="location">0 0 0</translate>
+        <rotate sid="rotationZ">0 0 1 0</rotate>
+        <rotate sid="rotationY">0 1 0 0</rotate>
+        <rotate sid="rotationX">1 0 0 0</rotate>
+        <instance_geometry url="#0e1d7d81-0559-cee3-5d80-0a7284fda890-mesh" name="cube">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="Material_1-material" target="#Material_1-material">
+                <bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/>
+              </instance_material>
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+      </node>
+    </visual_scene>
+  </library_visual_scenes>
+  <scene>
+    <instance_visual_scene url="#Scene"/>
+  </scene>
+</COLLADA>
