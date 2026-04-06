@@ -13,6 +13,7 @@ import java.util.TimeZone;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import cxwb.ghostbridgecoach.GhostBridgeCoach;
 import cxwb.ghostbridgecoach.client.ui.Theme;
 import cxwb.ghostbridgecoach.client.ui.UiDraw;
 import cxwb.ghostbridgecoach.client.ui.UiTheme;
@@ -76,15 +77,21 @@ public class PanelGui extends GuiScreen {
     private static final int CHART_TILE_SIZE = 4;
     private static final int TIMELINE_MIN_WINDOW_BUCKETS = 14;
     private static final int TIMELINE_MAX_WINDOW_BUCKETS = 28;
-    private static final int KEYBIND_COLUMNS = 2;
     private static final int KEYBIND_BUTTON_HEIGHT = 20;
     private static final int KEYBIND_BUTTON_GAP = 6;
-    private static final ModConfig.GuidedPreset[] KEYBIND_PRESET_LAYOUT = {
+    private static final int KEYBIND_FACE_BUTTON_WIDTH = 54;
+    private static final int KEYBIND_GROUP_GAP = 10;
+    private static final int KEYBIND_ASSIGNMENTS_HEIGHT = 106;
+    private static final int UI_EDITOR_MARGIN = 8;
+    private static final int UI_EDITOR_SNAP_DISTANCE = 10;
+    private static final ModConfig.GuidedPreset[] STRAIGHT_PRESET_LAYOUT = {
         ModConfig.GuidedPreset.STRAIGHT_NORMAL,
         ModConfig.GuidedPreset.STRAIGHT_JUMP_0,
         ModConfig.GuidedPreset.STRAIGHT_JUMP_1,
         ModConfig.GuidedPreset.STRAIGHT_JUMP_2,
-        ModConfig.GuidedPreset.STRAIGHT_JUMP_3,
+        ModConfig.GuidedPreset.STRAIGHT_JUMP_3
+    };
+    private static final ModConfig.GuidedPreset[] DIAGONAL_PRESET_LAYOUT = {
         ModConfig.GuidedPreset.DIAGONAL_NORMAL,
         ModConfig.GuidedPreset.DIAGONAL_JUMP_0,
         ModConfig.GuidedPreset.DIAGONAL_JUMP_1,
@@ -97,6 +104,7 @@ public class PanelGui extends GuiScreen {
     private final DevRecorder devRecorder;
     private final ModConfig config;
     private final GhostCoachKeybinds keybinds;
+    private final LiveHudRenderer hudRenderer;
     private final PracticeHelper practiceHelper;
     private final BlurController blurController;
 
@@ -130,6 +138,7 @@ public class PanelGui extends GuiScreen {
     private int reviewTimelineOffset;
     private boolean capturingOpenPanelKeybind;
     private ModConfig.GuidedPreset capturingPresetKeybind;
+    private boolean editUiMode;
 
     private ModalType activeModal = ModalType.NONE;
     private String modalSessionId = "";
@@ -150,6 +159,8 @@ public class PanelGui extends GuiScreen {
         RESIZE,
         CONTENT_SCALE,
         HUD_SCALE,
+        HUD_EDIT,
+        DEV_OVERLAY_EDIT,
         REVIEW_SEGMENT_SIZE,
         LIVE_GRAPH_SELECTION,
         REVIEW_GRAPH_SELECTION
@@ -258,6 +269,7 @@ public class PanelGui extends GuiScreen {
         this.devRecorder = devRecorder;
         this.config = config;
         this.keybinds = keybinds;
+        this.hudRenderer = new LiveHudRenderer(engine, config);
         this.practiceHelper = new PracticeHelper(config, engine);
         this.blurController = new BlurController();
     }
@@ -288,6 +300,7 @@ public class PanelGui extends GuiScreen {
         dragMode = DragMode.NONE;
         closeModal();
         clearKeybindCapture();
+        editUiMode = false;
         syncTabScrollToConfig();
         config.save();
     }
@@ -383,6 +396,10 @@ public class PanelGui extends GuiScreen {
         }
 
         GlStateManager.popMatrix();
+
+        if (editUiMode && activeModal == ModalType.NONE) {
+            drawUiEditorOverlay(theme, mouseX, mouseY);
+        }
     }
 
     private int drawCurrentTab(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
@@ -979,10 +996,10 @@ public class PanelGui extends GuiScreen {
     }
 
     private int getKeybindsCardHeight(int width) {
-        int gridRows = 1 + (KEYBIND_PRESET_LAYOUT.length + KEYBIND_COLUMNS - 1) / KEYBIND_COLUMNS;
+        int presetRowsHeight = STRAIGHT_PRESET_LAYOUT.length * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP) - KEYBIND_BUTTON_GAP;
         String note = getKeybindsNoteText();
-        return Math.max(236, 48 + gridRows * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP)
-            + getWrappedHeight(note, width - 28) + 18);
+        return Math.max(324, 54 + KEYBIND_BUTTON_HEIGHT + 16 + presetRowsHeight
+            + KEYBIND_ASSIGNMENTS_HEIGHT + getWrappedHeight(note, width - 28) + 28);
     }
 
     private String getKeybindsNoteText() {
@@ -993,6 +1010,9 @@ public class PanelGui extends GuiScreen {
             return "Press any key to set " + capturingPresetKeybind.getDisplayName()
                 + ". Esc cancels. Backspace or Delete clears this preset binding.";
         }
+        if (editUiMode) {
+            return "Edit UI is active. Drag the HUD or Dev Overlay boxes on the game view. Center guides snap when you are close.";
+        }
         if (!config.isOpenPanelKeyCustomized()) {
             return "Default open key is = on first launch. Click Open UI below to change it. Preset keys are optional and can stay unbound.";
         }
@@ -1002,32 +1022,75 @@ public class PanelGui extends GuiScreen {
     private void drawKeybindsCard(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
         int height = getKeybindsCardHeight(width);
         int innerWidth = width - 28;
-        int gridWidth = (innerWidth - KEYBIND_BUTTON_GAP) / KEYBIND_COLUMNS;
+        int groupWidth = (innerWidth - KEYBIND_GROUP_GAP) / 2;
+        int straightX = x + 14;
+        int diagonalX = straightX + groupWidth + KEYBIND_GROUP_GAP;
         int rowY = y + 30;
+        int presetRowsY = rowY + KEYBIND_BUTTON_HEIGHT + 18;
+        int presetRowsHeight = STRAIGHT_PRESET_LAYOUT.length * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP) - KEYBIND_BUTTON_GAP;
+        int assignmentsY = presetRowsY + presetRowsHeight + 12;
 
         drawCard(theme, x, y, width, height, "Keybinds");
-        drawButton(theme, x + 14, rowY, innerWidth, KEYBIND_BUTTON_HEIGHT,
+        drawButton(theme, straightX, rowY, groupWidth, KEYBIND_BUTTON_HEIGHT,
             buildOpenPanelKeybindLabel(), capturingOpenPanelKeybind ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
             mouseX, mouseY, true);
-        rowY += KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP;
+        drawButton(theme, diagonalX, rowY, groupWidth, KEYBIND_BUTTON_HEIGHT,
+            buildEditUiButtonLabel(),
+            editUiMode ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+            mouseX, mouseY, true);
 
-        for (int index = 0; index < KEYBIND_PRESET_LAYOUT.length; index++) {
-            ModConfig.GuidedPreset preset = KEYBIND_PRESET_LAYOUT[index];
-            int column = index % KEYBIND_COLUMNS;
-            int row = index / KEYBIND_COLUMNS;
-            int buttonX = x + 14 + column * (gridWidth + KEYBIND_BUTTON_GAP);
-            int buttonY = rowY + row * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
+        fontRendererObj.drawString("Straight Presets", straightX, rowY + KEYBIND_BUTTON_HEIGHT + 6, theme.subtle);
+        fontRendererObj.drawString("Diagonal Presets", diagonalX, rowY + KEYBIND_BUTTON_HEIGHT + 6, theme.subtle);
+
+        for (int index = 0; index < STRAIGHT_PRESET_LAYOUT.length; index++) {
+            ModConfig.GuidedPreset preset = STRAIGHT_PRESET_LAYOUT[index];
+            int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
             boolean capturing = preset == capturingPresetKeybind;
-            drawButton(theme, buttonX, buttonY, gridWidth, KEYBIND_BUTTON_HEIGHT,
+            drawButton(theme, straightX, buttonY, groupWidth, KEYBIND_BUTTON_HEIGHT,
                 buildPresetKeybindLabel(preset), capturing ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
         }
 
-        int gridRows = (KEYBIND_PRESET_LAYOUT.length + KEYBIND_COLUMNS - 1) / KEYBIND_COLUMNS;
-        int noteY = rowY + gridRows * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP) + 4;
-        int noteColor = isCapturingKeybind() ? theme.text
+        int diagonalKeyWidth = groupWidth - KEYBIND_FACE_BUTTON_WIDTH - KEYBIND_BUTTON_GAP;
+        for (int index = 0; index < DIAGONAL_PRESET_LAYOUT.length; index++) {
+            ModConfig.GuidedPreset preset = DIAGONAL_PRESET_LAYOUT[index];
+            int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
+            boolean capturing = preset == capturingPresetKeybind;
+            drawButton(theme, diagonalX, buttonY, diagonalKeyWidth, KEYBIND_BUTTON_HEIGHT,
+                buildPresetKeybindLabel(preset), capturing ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
+                mouseX, mouseY, true);
+            drawButton(theme, diagonalX + diagonalKeyWidth + KEYBIND_BUTTON_GAP, buttonY,
+                KEYBIND_FACE_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT, buildPresetFaceLabel(preset),
+                ButtonStyle.SECONDARY, mouseX, mouseY, true);
+        }
+
+        drawAssignmentsPanel(theme, x + 14, assignmentsY, innerWidth);
+
+        int noteY = assignmentsY + KEYBIND_ASSIGNMENTS_HEIGHT + 8;
+        int noteColor = isCapturingKeybind() || editUiMode ? theme.text
             : config.isOpenPanelKeyCustomized() ? theme.muted : theme.warning;
         drawWrappedText(getKeybindsNoteText(), x + 14, noteY, width - 28, noteColor);
+    }
+
+    private void drawAssignmentsPanel(UiTheme theme, int x, int y, int width) {
+        int innerWidth = width - 20;
+        int groupWidth = (innerWidth - KEYBIND_GROUP_GAP) / 2;
+        int straightX = x + 10;
+        int diagonalX = straightX + groupWidth + KEYBIND_GROUP_GAP;
+        UiDraw.drawRoundedRect(x, y, width, KEYBIND_ASSIGNMENTS_HEIGHT, 8, theme.graphBackdrop);
+        UiDraw.drawRectOutline(x, y, width, KEYBIND_ASSIGNMENTS_HEIGHT, 1, theme.cardBorder);
+        fontRendererObj.drawString("Current Assignments", x + 10, y + 8, theme.subtle);
+        fontRendererObj.drawString(trimToWidth("Open UI: " + (keybinds == null ? "=" : keybinds.getOpenPanelKeyName()), width - 20),
+            x + 10, y + 20, theme.text);
+        fontRendererObj.drawString("Straight", straightX, y + 34, theme.subtle);
+        fontRendererObj.drawString("Diagonal", diagonalX, y + 34, theme.subtle);
+        for (int index = 0; index < STRAIGHT_PRESET_LAYOUT.length; index++) {
+            int lineY = y + 46 + index * 10;
+            fontRendererObj.drawString(trimToWidth(buildPresetAssignmentLine(STRAIGHT_PRESET_LAYOUT[index]), groupWidth - 8),
+                straightX, lineY, theme.muted);
+            fontRendererObj.drawString(trimToWidth(buildPresetAssignmentLine(DIAGONAL_PRESET_LAYOUT[index]), groupWidth - 8),
+                diagonalX, lineY, theme.muted);
+        }
     }
 
     private String buildOpenPanelKeybindLabel() {
@@ -1035,6 +1098,10 @@ public class PanelGui extends GuiScreen {
             return "Open UI: Press a key...";
         }
         return "Open UI: " + (keybinds == null ? "=" : keybinds.getOpenPanelKeyName());
+    }
+
+    private String buildEditUiButtonLabel() {
+        return editUiMode ? "Finish Editing" : "Edit UI";
     }
 
     private String buildPresetKeybindLabel(ModConfig.GuidedPreset preset) {
@@ -1045,25 +1112,74 @@ public class PanelGui extends GuiScreen {
         if (preset == capturingPresetKeybind) {
             keyName = "Press a key...";
         }
-        return preset.getDisplayName() + ": " + keyName;
+        return buildPresetShortLabel(preset) + ": " + keyName;
+    }
+
+    private String buildPresetFaceLabel(ModConfig.GuidedPreset preset) {
+        if (preset == null || !preset.usesDiagonalFace()) {
+            return "";
+        }
+        return config.getGuidedPresetFace(preset).getDisplayName();
+    }
+
+    private String buildPresetAssignmentLine(ModConfig.GuidedPreset preset) {
+        if (preset == null) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        builder.append(preset.getDisplayName()).append(": ");
+        builder.append(keybinds == null ? "Unbound" : keybinds.getPresetKeyName(preset));
+        if (preset.usesDiagonalFace()) {
+            builder.append(" | ").append(config.getGuidedPresetFace(preset).getDisplayName());
+        }
+        return builder.toString();
+    }
+
+    private String buildPresetShortLabel(ModConfig.GuidedPreset preset) {
+        if (preset == null) {
+            return "";
+        }
+        return preset.getMutation() == ModConfig.GuidedSpeedMutation.NORMAL
+            ? "Normal"
+            : "Jump " + preset.getBlocksBeforeJump();
     }
 
     private boolean handleKeybindsCardClick(int mouseX, int mouseY, int cardY, int width) {
         int innerWidth = width - 28;
-        if (isInside(mouseX, mouseY, 14, cardY + 30, innerWidth, KEYBIND_BUTTON_HEIGHT)) {
+        int groupWidth = (innerWidth - KEYBIND_GROUP_GAP) / 2;
+        int straightX = 14;
+        int diagonalX = straightX + groupWidth + KEYBIND_GROUP_GAP;
+        if (isInside(mouseX, mouseY, straightX, cardY + 30, groupWidth, KEYBIND_BUTTON_HEIGHT)) {
             beginOpenPanelKeyCapture();
             return true;
         }
+        if (isInside(mouseX, mouseY, diagonalX, cardY + 30, groupWidth, KEYBIND_BUTTON_HEIGHT)) {
+            clearKeybindCapture();
+            editUiMode = !editUiMode;
+            return true;
+        }
 
-        int gridWidth = (innerWidth - KEYBIND_BUTTON_GAP) / KEYBIND_COLUMNS;
-        int rowY = cardY + 30 + KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP;
-        for (int index = 0; index < KEYBIND_PRESET_LAYOUT.length; index++) {
-            int column = index % KEYBIND_COLUMNS;
-            int row = index / KEYBIND_COLUMNS;
-            int buttonX = 14 + column * (gridWidth + KEYBIND_BUTTON_GAP);
-            int buttonY = rowY + row * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
-            if (isInside(mouseX, mouseY, buttonX, buttonY, gridWidth, KEYBIND_BUTTON_HEIGHT)) {
-                beginPresetKeyCapture(KEYBIND_PRESET_LAYOUT[index]);
+        int presetRowsY = cardY + 30 + KEYBIND_BUTTON_HEIGHT + 18;
+        for (int index = 0; index < STRAIGHT_PRESET_LAYOUT.length; index++) {
+            int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
+            if (isInside(mouseX, mouseY, straightX, buttonY, groupWidth, KEYBIND_BUTTON_HEIGHT)) {
+                beginPresetKeyCapture(STRAIGHT_PRESET_LAYOUT[index]);
+                return true;
+            }
+        }
+
+        int diagonalKeyWidth = groupWidth - KEYBIND_FACE_BUTTON_WIDTH - KEYBIND_BUTTON_GAP;
+        for (int index = 0; index < DIAGONAL_PRESET_LAYOUT.length; index++) {
+            ModConfig.GuidedPreset preset = DIAGONAL_PRESET_LAYOUT[index];
+            int buttonY = presetRowsY + index * (KEYBIND_BUTTON_HEIGHT + KEYBIND_BUTTON_GAP);
+            if (isInside(mouseX, mouseY, diagonalX, buttonY, diagonalKeyWidth, KEYBIND_BUTTON_HEIGHT)) {
+                beginPresetKeyCapture(preset);
+                return true;
+            }
+            if (isInside(mouseX, mouseY, diagonalX + diagonalKeyWidth + KEYBIND_BUTTON_GAP, buttonY,
+                KEYBIND_FACE_BUTTON_WIDTH, KEYBIND_BUTTON_HEIGHT)) {
+                clearKeybindCapture();
+                config.toggleGuidedPresetFace(preset);
                 return true;
             }
         }
@@ -1460,6 +1576,10 @@ public class PanelGui extends GuiScreen {
             return;
         }
 
+        if (editUiMode && beginUiEditorDrag(mouseX, mouseY)) {
+            return;
+        }
+
         if (!isInsidePanel(mouseX, mouseY)) {
             return;
         }
@@ -1548,6 +1668,10 @@ public class PanelGui extends GuiScreen {
         }
 
         if (keyCode == Keyboard.KEY_ESCAPE) {
+            if (editUiMode) {
+                editUiMode = false;
+                return;
+            }
             closePanel();
             return;
         }
@@ -2466,6 +2590,109 @@ public class PanelGui extends GuiScreen {
         GlStateManager.popMatrix();
     }
 
+    private void drawUiEditorOverlay(UiTheme theme, int mouseX, int mouseY) {
+        LiveHudRenderer.HudBounds hudBounds = getHudEditorBounds();
+        LiveHudRenderer.HudBounds devBounds = getDevOverlayEditorBounds();
+        boolean hudCenteredX = isNearEditorCenter(hudBounds.x, hudBounds.width, width);
+        boolean hudCenteredY = isNearEditorCenter(hudBounds.y, hudBounds.height, height);
+        boolean devCenteredX = isNearEditorCenter(devBounds.x, devBounds.width, width);
+        boolean devCenteredY = isNearEditorCenter(devBounds.y, devBounds.height, height);
+        int verticalGuideColor = (hudCenteredX || devCenteredX || dragMode == DragMode.HUD_EDIT || dragMode == DragMode.DEV_OVERLAY_EDIT)
+            ? UiDraw.withAlpha(theme.toggleOn, 150) : UiDraw.withAlpha(theme.cardBorder, 72);
+        int horizontalGuideColor = (hudCenteredY || devCenteredY || dragMode == DragMode.HUD_EDIT || dragMode == DragMode.DEV_OVERLAY_EDIT)
+            ? UiDraw.withAlpha(theme.toggleOn, 150) : UiDraw.withAlpha(theme.cardBorder, 72);
+
+        UiDraw.drawRect(width / 2, 0, 1, height, verticalGuideColor);
+        UiDraw.drawRect(0, height / 2, width, 1, horizontalGuideColor);
+        UiDraw.drawRoundedRect(12, 12, 252, 20, 8, UiDraw.withAlpha(theme.cardFill, 196));
+        UiDraw.drawRectOutline(12, 12, 252, 20, 1, theme.cardBorder);
+        fontRendererObj.drawString("Edit UI: drag HUD or Dev Overlay. Center guides snap when close.", 20, 18, theme.text);
+
+        drawUiEditorBox(theme, hudBounds, "Main HUD" + (config.isHudEnabled() ? "" : " (hidden)"),
+            dragMode == DragMode.HUD_EDIT, mouseX, mouseY, theme.toggleOn);
+        drawUiEditorBox(theme, devBounds, "Dev Overlay" + (config.isDevOverlayEnabled() ? "" : " (hidden)"),
+            dragMode == DragMode.DEV_OVERLAY_EDIT, mouseX, mouseY, theme.warning);
+    }
+
+    private void drawUiEditorBox(UiTheme theme, LiveHudRenderer.HudBounds bounds, String label,
+                                 boolean active, int mouseX, int mouseY, int accentColor) {
+        int safeWidth = Math.max(72, bounds.width);
+        int safeHeight = Math.max(28, bounds.height);
+        boolean hovered = isInside(mouseX, mouseY, bounds.x, bounds.y, safeWidth, safeHeight);
+        int outline = active ? accentColor : hovered ? UiDraw.lighten(accentColor, 0.18F) : UiDraw.withAlpha(accentColor, 140);
+        UiDraw.drawRoundedRect(bounds.x, bounds.y, safeWidth, safeHeight, 8, UiDraw.withAlpha(accentColor, active ? 48 : 28));
+        UiDraw.drawRectOutline(bounds.x, bounds.y, safeWidth, safeHeight, 1, outline);
+        UiDraw.drawRoundedRect(bounds.x + 6, bounds.y + 6,
+            Math.min(safeWidth - 12, Math.max(70, fontRendererObj.getStringWidth(label) + 12)), 14, 6,
+            UiDraw.withAlpha(theme.cardFill, 220));
+        fontRendererObj.drawString(trimToWidth(label, safeWidth - 24), bounds.x + 12, bounds.y + 10, theme.text);
+    }
+
+    private boolean beginUiEditorDrag(int mouseX, int mouseY) {
+        LiveHudRenderer.HudBounds hudBounds = getHudEditorBounds();
+        if (isInside(mouseX, mouseY, hudBounds.x, hudBounds.y, Math.max(72, hudBounds.width), Math.max(28, hudBounds.height))) {
+            dragMode = DragMode.HUD_EDIT;
+            dragOffsetX = mouseX - hudBounds.x;
+            dragOffsetY = mouseY - hudBounds.y;
+            clearKeybindCapture();
+            return true;
+        }
+
+        LiveHudRenderer.HudBounds devBounds = getDevOverlayEditorBounds();
+        if (isInside(mouseX, mouseY, devBounds.x, devBounds.y, Math.max(72, devBounds.width), Math.max(28, devBounds.height))) {
+            dragMode = DragMode.DEV_OVERLAY_EDIT;
+            dragOffsetX = mouseX - devBounds.x;
+            dragOffsetY = mouseY - devBounds.y;
+            clearKeybindCapture();
+            return true;
+        }
+        return false;
+    }
+
+    private LiveHudRenderer.HudBounds getHudEditorBounds() {
+        LiveHudRenderer.HudBounds bounds = hudRenderer == null ? null : hudRenderer.getHudBounds();
+        if (bounds == null || bounds.width <= 0 || bounds.height <= 0) {
+            return new LiveHudRenderer.HudBounds(config.getHudX(), config.getHudY(), 196, 58);
+        }
+        return bounds;
+    }
+
+    private LiveHudRenderer.HudBounds getDevOverlayEditorBounds() {
+        GhostBridgeCoach mod = GhostBridgeCoach.getInstance();
+        LiveHudRenderer.HudBounds bounds = mod != null && mod.getEventHandler() != null
+            ? mod.getEventHandler().getDevOverlayBounds()
+            : null;
+        if (bounds == null || bounds.width <= 0 || bounds.height <= 0) {
+            return new LiveHudRenderer.HudBounds(config.getDevOverlayX(), config.getDevOverlayY(), 230, 108);
+        }
+        return bounds;
+    }
+
+    private void moveUiEditorBox(DragMode mode, int mouseX, int mouseY) {
+        LiveHudRenderer.HudBounds bounds = mode == DragMode.HUD_EDIT ? getHudEditorBounds() : getDevOverlayEditorBounds();
+        int nextX = snapEditorCoordinate(mouseX - dragOffsetX, bounds.width, width);
+        int nextY = snapEditorCoordinate(mouseY - dragOffsetY, bounds.height, height);
+        if (mode == DragMode.HUD_EDIT) {
+            config.setHudX(nextX);
+            config.setHudY(nextY);
+            return;
+        }
+        config.setDevOverlayX(nextX);
+        config.setDevOverlayY(nextY);
+    }
+
+    private int snapEditorCoordinate(int position, int size, int screenSize) {
+        int centered = Math.max(UI_EDITOR_MARGIN, (screenSize - size) / 2);
+        if (Math.abs((position + size / 2) - screenSize / 2) <= UI_EDITOR_SNAP_DISTANCE) {
+            return centered;
+        }
+        return clamp(position, UI_EDITOR_MARGIN, Math.max(UI_EDITOR_MARGIN, screenSize - size - UI_EDITOR_MARGIN));
+    }
+
+    private boolean isNearEditorCenter(int position, int size, int screenSize) {
+        return Math.abs((position + size / 2) - screenSize / 2) <= UI_EDITOR_SNAP_DISTANCE;
+    }
+
     private void drawSlider(UiTheme theme, int x, int y, int width, String label, float value, float min, float max) {
         SliderGeometry geometry = getSliderGeometry(x, y, width);
         fontRendererObj.drawString(label, x, y, theme.subtle);
@@ -2681,6 +2908,10 @@ public class PanelGui extends GuiScreen {
         }
         if (dragMode == DragMode.HUD_SCALE) {
             setSliderFromMouse(false, toUiX(mouseX));
+            return;
+        }
+        if (dragMode == DragMode.HUD_EDIT || dragMode == DragMode.DEV_OVERLAY_EDIT) {
+            moveUiEditorBox(dragMode, mouseX, mouseY);
             return;
         }
         if (dragMode == DragMode.REVIEW_SEGMENT_SIZE) {

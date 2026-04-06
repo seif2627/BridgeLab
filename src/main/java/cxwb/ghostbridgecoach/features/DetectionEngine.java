@@ -2070,7 +2070,6 @@ public class DetectionEngine {
 
     private boolean getInitialGuidedDiagonalAxisIsX() {
         return config.getGuidedSpeedVariantGroup() == ModConfig.GuidedSpeedVariantGroup.DIAGONAL
-            && config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.NORMAL
             && config.getGuidedDiagonalFace() == ModConfig.GuidedDiagonalFace.FACE_B;
     }
 

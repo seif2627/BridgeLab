@@ -235,6 +235,10 @@ public class ModConfig {
         public int getBlocksBeforeJump() {
             return blocksBeforeJump;
         }
+
+        public boolean usesDiagonalFace() {
+            return variantGroup == GuidedSpeedVariantGroup.DIAGONAL;
+        }
     }
 
     private final File configDirectory;
@@ -244,6 +248,8 @@ public class ModConfig {
     private boolean hudEnabled = false;
     private int hudX = 10;
     private int hudY = 10;
+    private int devOverlayX = 10;
+    private int devOverlayY = 78;
     private float hudScale = 1.0f;
     private boolean showCps = true;
     private boolean showTiming = true;
@@ -287,6 +293,7 @@ public class ModConfig {
     private int openPanelKeyCode = Keyboard.KEY_EQUALS;
     private boolean openPanelKeyCustomized = false;
     private final int[] guidedPresetKeyCodes = new int[GuidedPreset.values().length];
+    private final GuidedDiagonalFace[] guidedPresetFaces = new GuidedDiagonalFace[GuidedPreset.values().length];
 
     public ModConfig(File rootConfigDir) {
         this.configDirectory = new File(rootConfigDir, "ghostbridgecoach");
@@ -300,6 +307,8 @@ public class ModConfig {
         hudEnabled = false;
         hudX = 10;
         hudY = 10;
+        devOverlayX = 10;
+        devOverlayY = 78;
         hudScale = 1.0f;
         showCps = true;
         showTiming = true;
@@ -344,6 +353,7 @@ public class ModConfig {
         openPanelKeyCustomized = false;
         for (int index = 0; index < guidedPresetKeyCodes.length; index++) {
             guidedPresetKeyCodes[index] = Keyboard.KEY_NONE;
+            guidedPresetFaces[index] = GuidedDiagonalFace.FACE_A;
         }
     }
 
@@ -383,6 +393,8 @@ public class ModConfig {
         hudEnabled = persistedHudEnabled;
         hudX = getInt(properties, "hudX", 10);
         hudY = getInt(properties, "hudY", 10);
+        devOverlayX = getInt(properties, "devOverlayX", 10);
+        devOverlayY = getInt(properties, "devOverlayY", 78);
         hudScale = clampScale(getFloat(properties, "hudScale", 1.0f));
         showCps = getBoolean(properties, "showCps", true);
         showTiming = getBoolean(properties, "showTiming", true);
@@ -427,6 +439,8 @@ public class ModConfig {
         for (GuidedPreset preset : GuidedPreset.values()) {
             guidedPresetKeyCodes[preset.ordinal()] = normalizeKeyCode(
                 getInt(properties, "guidedPresetKey." + preset.getId(), Keyboard.KEY_NONE));
+            guidedPresetFaces[preset.ordinal()] = GuidedDiagonalFace.fromString(
+                properties.getProperty("guidedPresetFace." + preset.getId()), GuidedDiagonalFace.FACE_A);
         }
         clearActiveWorldStartPoint();
         if (persistedHudEnabled || persistedDevOverlayEnabled || persistedDevRecordingEnabled || hasLegacyGlobalStartKeys) {
@@ -446,6 +460,8 @@ public class ModConfig {
         properties.setProperty("hudEnabled", Boolean.toString(hudEnabled));
         properties.setProperty("hudX", Integer.toString(hudX));
         properties.setProperty("hudY", Integer.toString(hudY));
+        properties.setProperty("devOverlayX", Integer.toString(devOverlayX));
+        properties.setProperty("devOverlayY", Integer.toString(devOverlayY));
         properties.setProperty("hudScale", Float.toString(hudScale));
         properties.setProperty("showCps", Boolean.toString(showCps));
         properties.setProperty("showTiming", Boolean.toString(showTiming));
@@ -486,6 +502,8 @@ public class ModConfig {
         for (GuidedPreset preset : GuidedPreset.values()) {
             properties.setProperty("guidedPresetKey." + preset.getId(),
                 Integer.toString(guidedPresetKeyCodes[preset.ordinal()]));
+            properties.setProperty("guidedPresetFace." + preset.getId(),
+                getGuidedPresetFace(preset).getId());
         }
 
         FileOutputStream output = null;
@@ -555,6 +573,10 @@ public class ModConfig {
 
     public void setGuidedDiagonalFace(GuidedDiagonalFace guidedDiagonalFace) {
         this.guidedDiagonalFace = guidedDiagonalFace == null ? GuidedDiagonalFace.FACE_A : guidedDiagonalFace;
+        GuidedPreset matchingPreset = getMatchingCurrentGuidedPreset();
+        if (matchingPreset != null && matchingPreset.usesDiagonalFace()) {
+            guidedPresetFaces[matchingPreset.ordinal()] = this.guidedDiagonalFace;
+        }
         save();
     }
 
@@ -609,6 +631,32 @@ public class ModConfig {
         save();
     }
 
+    public GuidedDiagonalFace getGuidedPresetFace(GuidedPreset preset) {
+        if (preset == null || !preset.usesDiagonalFace()) {
+            return GuidedDiagonalFace.FACE_A;
+        }
+        GuidedDiagonalFace face = guidedPresetFaces[preset.ordinal()];
+        return face == null ? GuidedDiagonalFace.FACE_A : face;
+    }
+
+    public void setGuidedPresetFace(GuidedPreset preset, GuidedDiagonalFace face) {
+        if (preset == null || !preset.usesDiagonalFace()) {
+            return;
+        }
+        GuidedDiagonalFace safeFace = face == null ? GuidedDiagonalFace.FACE_A : face;
+        guidedPresetFaces[preset.ordinal()] = safeFace;
+        if (matchesCurrentGuidedPreset(preset)) {
+            guidedDiagonalFace = safeFace;
+        }
+        save();
+    }
+
+    public void toggleGuidedPresetFace(GuidedPreset preset) {
+        setGuidedPresetFace(preset, getGuidedPresetFace(preset) == GuidedDiagonalFace.FACE_A
+            ? GuidedDiagonalFace.FACE_B
+            : GuidedDiagonalFace.FACE_A);
+    }
+
     public void applyGuidedPreset(GuidedPreset preset) {
         if (preset == null) {
             return;
@@ -619,6 +667,9 @@ public class ModConfig {
         guidedSpeedMutation = preset.getMutation();
         if (preset.getBlocksBeforeJump() >= 0) {
             guidedBlocksBeforeJump = clampGuidedBlocksBeforeJump(preset.getBlocksBeforeJump());
+        }
+        if (preset.usesDiagonalFace()) {
+            guidedDiagonalFace = getGuidedPresetFace(preset);
         }
         save();
     }
@@ -651,6 +702,22 @@ public class ModConfig {
 
     public void setHudY(int y) {
         this.hudY = y;
+    }
+
+    public int getDevOverlayX() {
+        return devOverlayX;
+    }
+
+    public void setDevOverlayX(int x) {
+        this.devOverlayX = x;
+    }
+
+    public int getDevOverlayY() {
+        return devOverlayY;
+    }
+
+    public void setDevOverlayY(int y) {
+        this.devOverlayY = y;
     }
 
     public float getHudScale() {
@@ -964,6 +1031,26 @@ public class ModConfig {
 
     private int clampGuidedBlocksBeforeJump(int value) {
         return Math.max(0, Math.min(3, value));
+    }
+
+    private GuidedPreset getMatchingCurrentGuidedPreset() {
+        for (GuidedPreset preset : GuidedPreset.values()) {
+            if (matchesCurrentGuidedPreset(preset)) {
+                return preset;
+            }
+        }
+        return null;
+    }
+
+    private boolean matchesCurrentGuidedPreset(GuidedPreset preset) {
+        if (preset == null
+            || guidedTrainingFamily != GuidedTrainingFamily.SPEED
+            || guidedSpeedVariantGroup != preset.getVariantGroup()
+            || guidedSpeedMutation != preset.getMutation()) {
+            return false;
+        }
+        return preset.getMutation() != GuidedSpeedMutation.JUMP
+            || guidedBlocksBeforeJump == clampGuidedBlocksBeforeJump(preset.getBlocksBeforeJump());
     }
 
     private int normalizeKeyCode(int value) {

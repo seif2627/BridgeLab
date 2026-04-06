@@ -211,7 +211,46 @@ public class ModEventHandler {
 
         UiTheme theme = UiTheme.resolve(config.getTheme());
         DebugSnapshot snapshot = engine.getLastDebugSnapshot();
-        String[] lines = {
+        String[] lines = buildDevOverlayLines(snapshot);
+        int padding = 6;
+        int lineHeight = mc.fontRendererObj.FONT_HEIGHT + 2;
+        LiveHudRenderer.HudBounds bounds = getDevOverlayBounds();
+
+        Gui.drawRect(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height, theme.cardFill);
+        Gui.drawRect(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + 1, theme.cardBorder);
+        Gui.drawRect(bounds.x, bounds.y + bounds.height - 1, bounds.x + bounds.width, bounds.y + bounds.height, theme.cardBorder);
+        Gui.drawRect(bounds.x, bounds.y, bounds.x + 1, bounds.y + bounds.height, theme.cardBorder);
+        Gui.drawRect(bounds.x + bounds.width - 1, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height, theme.cardBorder);
+
+        for (int index = 0; index < lines.length; index++) {
+            mc.fontRendererObj.drawString(lines[index], bounds.x + padding, bounds.y + padding + index * lineHeight, theme.text);
+        }
+    }
+
+    public LiveHudRenderer.HudBounds getDevOverlayBounds() {
+        if (mc.fontRendererObj == null) {
+            return new LiveHudRenderer.HudBounds(config.getDevOverlayX(), config.getDevOverlayY(), 0, 0);
+        }
+        String[] lines = buildDevOverlayLines(engine.getLastDebugSnapshot());
+        int boxWidth = 0;
+        for (String line : lines) {
+            boxWidth = Math.max(boxWidth, mc.fontRendererObj.getStringWidth(line));
+        }
+
+        int padding = 6;
+        int lineHeight = mc.fontRendererObj.FONT_HEIGHT + 2;
+        int height = lines.length * lineHeight + padding * 2 - 2;
+        int width = boxWidth + padding * 2;
+        ScaledResolution resolution = new ScaledResolution(mc);
+        int screenWidth = resolution.getScaledWidth();
+        int screenHeight = resolution.getScaledHeight();
+        int x = Math.max(8, Math.min(config.getDevOverlayX(), screenWidth - width - 8));
+        int y = Math.max(8, Math.min(config.getDevOverlayY(), screenHeight - height - 8));
+        return new LiveHudRenderer.HudBounds(x, y, width, height);
+    }
+
+    private String[] buildDevOverlayLines(DebugSnapshot snapshot) {
+        return new String[] {
             "Visible:" + DetectionEngine.getStateDisplayName(engine.getState()) + " Classifier:" + DetectionEngine.getModeDisplayName(snapshot.state)
                 + " Confidence:" + formatPercent(snapshot.confidence),
             "Horizontal:" + formatDouble(snapshot.horizontalTrend) + " Vertical:" + formatDouble(snapshot.verticalTrend),
@@ -225,52 +264,6 @@ public class ModEventHandler {
             "Interval:" + snapshot.intervalMs + "ms",
             "Why:" + snapshot.reason
         };
-        int boxWidth = 0;
-        for (String line : lines) {
-            boxWidth = Math.max(boxWidth, mc.fontRendererObj.getStringWidth(line));
-        }
-
-        int padding = 6;
-        int lineHeight = mc.fontRendererObj.FONT_HEIGHT + 2;
-        int height = lines.length * lineHeight + padding * 2 - 2;
-        ScaledResolution resolution = new ScaledResolution(mc);
-        int screenWidth = resolution.getScaledWidth();
-        int screenHeight = resolution.getScaledHeight();
-        int x = 8;
-        int y = 8;
-
-        if (config.isHudEnabled()) {
-            LiveHudRenderer.HudBounds hudBounds = hudRenderer.getHudBounds();
-            if (rectanglesOverlap(x, y, boxWidth + padding * 2, height, hudBounds.x, hudBounds.y, hudBounds.width, hudBounds.height)) {
-                int rightX = hudBounds.x + hudBounds.width + 8;
-                int leftX = hudBounds.x - (boxWidth + padding * 2) - 8;
-                int belowY = hudBounds.y + hudBounds.height + 8;
-                if (rightX + boxWidth + padding * 2 <= screenWidth - 8) {
-                    x = rightX;
-                    y = hudBounds.y;
-                } else if (belowY + height <= screenHeight - 8) {
-                    y = belowY;
-                } else if (leftX >= 8) {
-                    x = leftX;
-                    y = hudBounds.y;
-                } else {
-                    y = Math.max(8, screenHeight - height - 8);
-                }
-            }
-        }
-
-        x = Math.max(8, Math.min(x, screenWidth - (boxWidth + padding * 2) - 8));
-        y = Math.max(8, Math.min(y, screenHeight - height - 8));
-
-        Gui.drawRect(x, y, x + boxWidth + padding * 2, y + height, theme.cardFill);
-        Gui.drawRect(x, y, x + boxWidth + padding * 2, y + 1, theme.cardBorder);
-        Gui.drawRect(x, y + height - 1, x + boxWidth + padding * 2, y + height, theme.cardBorder);
-        Gui.drawRect(x, y, x + 1, y + height, theme.cardBorder);
-        Gui.drawRect(x + boxWidth + padding * 2 - 1, y, x + boxWidth + padding * 2, y + height, theme.cardBorder);
-
-        for (int index = 0; index < lines.length; index++) {
-            mc.fontRendererObj.drawString(lines[index], x + padding, y + padding + index * lineHeight, theme.text);
-        }
     }
 
     private String formatPercent(double value) {
@@ -283,10 +276,6 @@ public class ModEventHandler {
 
     private String formatState(boolean active) {
         return active ? "On" : "Off";
-    }
-
-    private boolean rectanglesOverlap(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) {
-        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
     }
 
     /**
