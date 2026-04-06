@@ -788,7 +788,7 @@ public class ModConfig {
     }
 
     private int clampGuidedBlocksBeforeJump(int value) {
-        return Math.max(1, Math.min(5, value));
+        return Math.max(0, Math.min(3, value));
     }
 
     private int clampPanelHeight(int height) {

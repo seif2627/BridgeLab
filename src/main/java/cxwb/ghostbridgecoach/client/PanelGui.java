@@ -316,8 +316,8 @@ public class PanelGui extends GuiScreen {
 
         int panelX = config.getPanelX();
         int panelY = config.getPanelY();
-        int panelWidth = config.getPanelWidth();
-        int panelHeight = config.getPanelHeight();
+        int panelWidth = getEffectivePanelWidth();
+        int panelHeight = getEffectivePanelHeight();
         float contentScale = getContentScale();
         int uiWidth = getUiWidth();
         int uiHeight = getUiHeight();
@@ -387,7 +387,7 @@ public class PanelGui extends GuiScreen {
         int shellHeight = Math.min(108, Math.max(84, uiHeight - 36));
         String action = dragMode == DragMode.RESIZE ? "Resizing panel" : "Moving panel";
         String detail = dragMode == DragMode.RESIZE || !config.isDragPreviewHintEnabled()
-            ? config.getPanelWidth() + " x " + config.getPanelHeight()
+            ? getEffectivePanelWidth() + " x " + getEffectivePanelHeight()
             : "Release to resume the full interface";
         UiDraw.drawRoundedRect(shellX, shellY, shellWidth, shellHeight, 10, theme.cardFill);
         UiDraw.drawRectOutline(shellX, shellY, shellWidth, shellHeight, 1, theme.cardBorder);
@@ -548,7 +548,7 @@ public class PanelGui extends GuiScreen {
         drawButton(theme, x + 88, cursorY + 152, 22, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 114, cursorY + 152, 54, 18, "Reset", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 172, cursorY + 152, 22, 18, "+", ButtonStyle.SECONDARY, mouseX, mouseY, true);
-        fontRendererObj.drawString(config.getPanelWidth() + " x " + config.getPanelHeight(), x + 200, cursorY + 158, theme.text);
+        fontRendererObj.drawString(getEffectivePanelWidth() + " x " + getEffectivePanelHeight(), x + 200, cursorY + 158, theme.text);
         SliderGeometry contentScaleGeometry = getSliderGeometry(x + 14, cursorY + 180, width - 28);
         drawSlider(theme, x + 14, cursorY + 180, width - 28, "Content Scale", config.getContentScale(), MIN_SCALE, MAX_SCALE);
         drawButton(theme, contentScaleGeometry.minusX, contentScaleGeometry.buttonY, 18, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, true);
@@ -814,12 +814,12 @@ public class PanelGui extends GuiScreen {
                     ? ButtonStyle.PRIMARY : ButtonStyle.SECONDARY,
                 mouseX, mouseY, true);
             drawButton(theme, x + 14, y + 160, 20, 20, "-", ButtonStyle.SECONDARY,
-                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 1);
+                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 0);
             drawButton(theme, x + 38, y + 160, innerWidth - 48, 20,
                 "Blocks Before Jump: " + config.getGuidedBlocksBeforeJump(),
                 ButtonStyle.SECONDARY, mouseX, mouseY, false);
             drawButton(theme, x + 14 + innerWidth - 20, y + 160, 20, 20, "+", ButtonStyle.SECONDARY,
-                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 5);
+                mouseX, mouseY, jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 3);
             noteY = y + 186;
         } else {
             noteY = y + 96;
@@ -888,12 +888,12 @@ public class PanelGui extends GuiScreen {
             config.setGuidedSpeedMutation(ModConfig.GuidedSpeedMutation.JUMP);
             return true;
         }
-        if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 1
+        if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() > 0
             && isInside(mouseX, mouseY, 14, cardY + 160, 20, 20)) {
             config.setGuidedBlocksBeforeJump(config.getGuidedBlocksBeforeJump() - 1);
             return true;
         }
-        if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 5
+        if (jumpSelectorEnabled && config.getGuidedBlocksBeforeJump() < 3
             && isInside(mouseX, mouseY, 14 + innerWidth - 20, cardY + 160, 20, 20)) {
             config.setGuidedBlocksBeforeJump(config.getGuidedBlocksBeforeJump() + 1);
             return true;
@@ -1260,8 +1260,8 @@ public class PanelGui extends GuiScreen {
             dragMode = DragMode.RESIZE;
             resizeStartMouseX = mouseX;
             resizeStartMouseY = mouseY;
-            resizeStartWidth = config.getPanelWidth();
-            resizeStartHeight = config.getPanelHeight();
+            resizeStartWidth = getEffectivePanelWidth();
+            resizeStartHeight = getEffectivePanelHeight();
             return;
         }
 
@@ -1371,8 +1371,8 @@ public class PanelGui extends GuiScreen {
             return;
         }
         if (isInside(mouseX, mouseY, 88, displayY + 152, 22, 18)) {
-            config.setPanelWidth(config.getPanelWidth() - 40);
-            config.setPanelHeight(config.getPanelHeight() - 28);
+            config.setPanelWidth(getEffectivePanelWidth() - 40);
+            config.setPanelHeight(getEffectivePanelHeight() - 28);
             clampPanelToScreen();
             return;
         }
@@ -1384,8 +1384,8 @@ public class PanelGui extends GuiScreen {
             return;
         }
         if (isInside(mouseX, mouseY, 172, displayY + 152, 22, 18)) {
-            config.setPanelWidth(config.getPanelWidth() + 40);
-            config.setPanelHeight(config.getPanelHeight() + 28);
+            config.setPanelWidth(getEffectivePanelWidth() + 40);
+            config.setPanelHeight(getEffectivePanelHeight() + 28);
             clampPanelToScreen();
             return;
         }
@@ -3001,8 +3001,8 @@ public class PanelGui extends GuiScreen {
     }
 
     private void centerPanel() {
-        config.setPanelX(Math.max(8, (width - config.getPanelWidth()) / 2));
-        config.setPanelY(Math.max(16, (height - config.getPanelHeight()) / 3));
+        config.setPanelX(Math.max(8, (width - getEffectivePanelWidth()) / 2));
+        config.setPanelY(Math.max(16, (height - getEffectivePanelHeight()) / 3));
     }
 
     private void clampPanelToScreen() {
@@ -3010,8 +3010,8 @@ public class PanelGui extends GuiScreen {
         config.setPanelHeight(clamp(config.getPanelHeight(), UiTheme.MIN_PANEL_HEIGHT, Math.max(UiTheme.MIN_PANEL_HEIGHT, height - 8)));
         config.setContentScale(clamp(config.getContentScale(), MIN_SCALE, MAX_SCALE));
         config.setHudScale(clamp(config.getHudScale(), MIN_HUD_SCALE, MAX_HUD_SCALE));
-        config.setPanelX(clamp(config.getPanelX(), 0, Math.max(0, width - config.getPanelWidth())));
-        config.setPanelY(clamp(config.getPanelY(), 0, Math.max(0, height - config.getPanelHeight())));
+        config.setPanelX(clamp(config.getPanelX(), 0, Math.max(0, width - getEffectivePanelWidth())));
+        config.setPanelY(clamp(config.getPanelY(), 0, Math.max(0, height - getEffectivePanelHeight())));
     }
 
     private void clampScroll(int tab) {
@@ -3023,12 +3023,20 @@ public class PanelGui extends GuiScreen {
         return config.getContentScale();
     }
 
+    private int getEffectivePanelWidth() {
+        return Math.max(320, Math.min(config.getPanelWidth(), Math.max(320, width - 8)));
+    }
+
+    private int getEffectivePanelHeight() {
+        return Math.max(260, Math.min(config.getPanelHeight(), Math.max(260, height - 8)));
+    }
+
     private int getUiWidth() {
-        return Math.max(1, Math.round(config.getPanelWidth() / getContentScale()));
+        return Math.max(1, Math.round(getEffectivePanelWidth() / getContentScale()));
     }
 
     private int getUiHeight() {
-        return Math.max(1, Math.round(config.getPanelHeight() / getContentScale()));
+        return Math.max(1, Math.round(getEffectivePanelHeight() / getContentScale()));
     }
 
     private int getViewportX() {
@@ -3064,7 +3072,8 @@ public class PanelGui extends GuiScreen {
     }
 
     private boolean isInsidePanel(int mouseX, int mouseY) {
-        return isInside(mouseX, mouseY, config.getPanelX(), config.getPanelY(), config.getPanelWidth(), config.getPanelHeight());
+        return isInside(mouseX, mouseY, config.getPanelX(), config.getPanelY(),
+            getEffectivePanelWidth(), getEffectivePanelHeight());
     }
 
     private boolean isInsideScaledRect(int mouseX, int mouseY, int uiX, int uiY, int uiWidth, int uiHeight) {

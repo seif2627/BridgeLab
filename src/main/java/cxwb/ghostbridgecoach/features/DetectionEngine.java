@@ -78,7 +78,9 @@ public class DetectionEngine {
     private static final double GUIDED_SEQUENCE_CONTEXT_DISTANCE_SQ = 20.25D;
     private static final int GUIDED_STRAIGHT_NORMAL_PREVIEW_BLOCKS = 3;
     private static final int GUIDED_DIAGONAL_NORMAL_PREVIEW_BLOCKS = 2;
-    private static final int GUIDED_JUMP_TRANSITION_BLOCKS = 3;
+    // Source of truth: development/blockbench/final/examples/other-formats/final-bridging-seven.bbmodel
+    private static final int[] GUIDED_FINAL_STRAIGHT_JUMP_PREVIEW_LENGTHS = {4, 9, 12, 15};
+    private static final int[] GUIDED_FINAL_DIAGONAL_JUMP_PREVIEW_LENGTHS = {9, 10, 14, 18};
     private static final int GUIDED_PRACTICE_RESET_HORIZONTAL_RADIUS = 8;
     private static final int GUIDED_PRACTICE_RESET_VERTICAL_RADIUS = 4;
     private static final long GUIDED_AUTO_RETURN_COOLDOWN_MS = 1800L;
@@ -1997,7 +1999,7 @@ public class DetectionEngine {
         guidedCursorBase = null;
         guidedJumpFlatPlacementsInCycle = 0;
         guidedJumpTransitionStage = 0;
-        guidedDiagonalNextAxisIsX = true;
+        guidedDiagonalNextAxisIsX = false;
         guidedRemainingTargets.clear();
         guidedLastProcessedPlacementTime = 0L;
         guidedLastProgressTime = 0L;
@@ -2016,7 +2018,7 @@ public class DetectionEngine {
         guidedCursorBase = startAnchor == null ? null : new BlockPos(startAnchor);
         guidedJumpFlatPlacementsInCycle = 0;
         guidedJumpTransitionStage = 0;
-        guidedDiagonalNextAxisIsX = true;
+        guidedDiagonalNextAxisIsX = false;
         guidedLastProcessedPlacementTime = lastPlacementTime;
         guidedLastProgressTime = 0L;
         guidedAutoReturnPending = false;
@@ -2036,10 +2038,15 @@ public class DetectionEngine {
     private SpeedBridgePatterns.Direction resolveGuidedLockDirection(BlockPos startAnchor,
                                                                     ModConfig.GuidedSpeedVariantGroup variantGroup) {
         RayTraceSnapshot rayTrace = candidateRayTrace == null ? captureRayTrace(mc.objectMouseOver) : candidateRayTrace;
+        SpeedBridgePatterns.Direction clickDirection = resolveGuidedDirectionFromStartClick(startAnchor, rayTrace, variantGroup);
+        if (clickDirection != null) {
+            return clickDirection;
+        }
         SpeedBridgePatterns.Direction facingDirection = resolveGuidedDirectionFromFacing(variantGroup);
         if (variantGroup == ModConfig.GuidedSpeedVariantGroup.DIAGONAL) {
             if (isGuidedLockRayTraceRelevant(startAnchor, rayTrace)) {
-                SpeedBridgePatterns.Direction faceBasedDirection = resolveGuidedDiagonalDirectionFromRayTrace(rayTrace);
+                SpeedBridgePatterns.Direction faceBasedDirection = resolveGuidedDiagonalDirectionFromRayTrace(rayTrace,
+                    facingDirection);
                 if (faceBasedDirection != null) {
                     return faceBasedDirection;
                 }
@@ -2057,20 +2064,74 @@ public class DetectionEngine {
         return null;
     }
 
-    private SpeedBridgePatterns.Direction resolveGuidedDiagonalDirectionFromRayTrace(RayTraceSnapshot rayTrace) {
+    private SpeedBridgePatterns.Direction resolveGuidedDirectionFromStartClick(BlockPos startAnchor,
+                                                                               RayTraceSnapshot rayTrace,
+                                                                               ModConfig.GuidedSpeedVariantGroup variantGroup) {
+        if (!isGuidedLockRayTraceRelevant(startAnchor, rayTrace)) {
+            return null;
+        }
+
+        SpeedBridgePatterns.Direction topSurfaceDirection = resolveGuidedDirectionFromTopSurfaceClick(startAnchor,
+            rayTrace, variantGroup);
+        if (topSurfaceDirection != null) {
+            return topSurfaceDirection;
+        }
+
+        if (variantGroup == ModConfig.GuidedSpeedVariantGroup.DIAGONAL) {
+            return resolveGuidedDiagonalDirectionFromRayTrace(rayTrace, resolveGuidedDirectionFromFacing(variantGroup));
+        }
+
+        int[] faceVector = getHorizontalFaceVector(rayTrace.sideHit);
+        return faceVector == null ? null : SpeedBridgePatterns.Direction.fromStep(faceVector[0], faceVector[1]);
+    }
+
+    private SpeedBridgePatterns.Direction resolveGuidedDirectionFromTopSurfaceClick(BlockPos startAnchor,
+                                                                                    RayTraceSnapshot rayTrace,
+                                                                                    ModConfig.GuidedSpeedVariantGroup variantGroup) {
+        if (startAnchor == null || rayTrace == null || rayTrace.blockPos == null || rayTrace.sideHit != 1
+            || !startAnchor.equals(rayTrace.blockPos)) {
+            return null;
+        }
+
+        double localX = rayTrace.hitX - (startAnchor.getX() + 0.5D);
+        double localZ = rayTrace.hitZ - (startAnchor.getZ() + 0.5D);
+        int clickX = normalizeDirectionComponent(localX);
+        int clickZ = normalizeDirectionComponent(localZ);
+        if (variantGroup == ModConfig.GuidedSpeedVariantGroup.DIAGONAL) {
+            if (clickX != 0 && clickZ != 0) {
+                return SpeedBridgePatterns.Direction.fromStep(clickX, clickZ);
+            }
+            return null;
+        }
+
+        if (Math.abs(localX) >= Math.abs(localZ) && clickX != 0) {
+            return SpeedBridgePatterns.Direction.fromStep(clickX, 0);
+        }
+        if (clickZ != 0) {
+            return SpeedBridgePatterns.Direction.fromStep(0, clickZ);
+        }
+        return null;
+    }
+
+    private SpeedBridgePatterns.Direction resolveGuidedDiagonalDirectionFromRayTrace(RayTraceSnapshot rayTrace,
+                                                                                     SpeedBridgePatterns.Direction facingDirection) {
         int[] faceVector = getHorizontalFaceVector(rayTrace == null ? -1 : rayTrace.sideHit);
         if (faceVector == null) {
             return null;
         }
 
         EntityPlayerSP player = mc.thePlayer;
-        if (player == null) {
+        if (player == null && facingDirection == null) {
             return null;
         }
 
-        double yawRad = Math.toRadians(player.rotationYaw);
-        int forwardX = normalizeDirectionComponent(-Math.sin(yawRad));
-        int forwardZ = normalizeDirectionComponent(Math.cos(yawRad));
+        int forwardX = facingDirection == null ? 0 : facingDirection.getStepDx();
+        int forwardZ = facingDirection == null ? 0 : facingDirection.getStepDz();
+        if (forwardX == 0 && forwardZ == 0 && player != null) {
+            double yawRad = Math.toRadians(player.rotationYaw);
+            forwardX = normalizeDirectionComponent(-Math.sin(yawRad));
+            forwardZ = normalizeDirectionComponent(Math.cos(yawRad));
+        }
         if (faceVector[0] != 0) {
             if (forwardZ == 0) {
                 forwardZ = normalizeDirectionComponent(Math.cos(Math.toRadians(config.getMarkedStartYaw())));
@@ -2244,11 +2305,30 @@ public class DetectionEngine {
             return 0;
         }
         if (config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP) {
-            return Math.max(4, config.getGuidedBlocksBeforeJump() + GUIDED_JUMP_TRANSITION_BLOCKS);
+            return getGuidedJumpPreviewLength(direction);
         }
         return direction.isDiagonal()
             ? GUIDED_DIAGONAL_NORMAL_PREVIEW_BLOCKS
             : GUIDED_STRAIGHT_NORMAL_PREVIEW_BLOCKS;
+    }
+
+    private int getGuidedJumpPreviewLength(SpeedBridgePatterns.Direction direction) {
+        int cadenceIndex = getGuidedJumpCadenceIndex();
+        return direction.isDiagonal()
+            ? GUIDED_FINAL_DIAGONAL_JUMP_PREVIEW_LENGTHS[cadenceIndex]
+            : GUIDED_FINAL_STRAIGHT_JUMP_PREVIEW_LENGTHS[cadenceIndex];
+    }
+
+    private int getGuidedJumpCadenceIndex() {
+        return Math.max(0, Math.min(3, config.getGuidedBlocksBeforeJump()));
+    }
+
+    private int getGuidedJumpFlatPlacementsPerCycle(SpeedBridgePatterns.Direction direction) {
+        int cadenceIndex = getGuidedJumpCadenceIndex();
+        int straightFlatPlacements = cadenceIndex + 1;
+        return direction != null && direction.isDiagonal()
+            ? straightFlatPlacements * 2
+            : straightFlatPlacements;
     }
 
     private GuidedCursorState getGuidedCursorState() {
@@ -2274,7 +2354,7 @@ public class DetectionEngine {
             return null;
         }
         if (config.getGuidedSpeedMutation() == ModConfig.GuidedSpeedMutation.JUMP) {
-            return advanceGuidedJumpCursor(cursor, direction, Math.max(1, config.getGuidedBlocksBeforeJump()));
+            return advanceGuidedJumpCursor(cursor, direction, getGuidedJumpFlatPlacementsPerCycle(direction));
         }
         return advanceGuidedNormalCursor(cursor, direction);
     }
@@ -2302,43 +2382,11 @@ public class DetectionEngine {
             return nextFlatTarget;
         }
 
-        int stepX = direction.getStepDx();
-        int stepZ = direction.getStepDz();
-        if (cursor.jumpTransitionStage <= 1) {
-            BlockPos riseTarget = offsetBlock(cursor.base, 0, 1, 0);
-            cursor.base = riseTarget;
-            cursor.jumpTransitionStage = 2;
-            return riseTarget;
-        }
-
-        if (cursor.jumpTransitionStage == 2) {
-            BlockPos transitionTarget;
-            if (direction.isDiagonal()) {
-                transitionTarget = offsetBlock(cursor.base,
-                    cursor.diagonalNextAxisIsX ? stepX : 0,
-                    0,
-                    cursor.diagonalNextAxisIsX ? 0 : stepZ);
-            } else {
-                transitionTarget = offsetBlock(cursor.base, stepX, 0, stepZ);
-            }
-            cursor.base = transitionTarget;
-            cursor.jumpTransitionStage = 3;
-            return transitionTarget;
-        }
-
-        BlockPos landingTarget;
-        if (direction.isDiagonal()) {
-            landingTarget = offsetBlock(cursor.base,
-                cursor.diagonalNextAxisIsX ? 0 : stepX,
-                0,
-                cursor.diagonalNextAxisIsX ? stepZ : 0);
-        } else {
-            landingTarget = offsetBlock(cursor.base, stepX, 0, stepZ);
-        }
-        cursor.base = landingTarget;
+        BlockPos riseTarget = offsetBlock(cursor.base, 0, 1, 0);
+        cursor.base = riseTarget;
         cursor.jumpFlatPlacementsInCycle = 0;
         cursor.jumpTransitionStage = 0;
-        return landingTarget;
+        return riseTarget;
     }
 
     private BlockPos advanceGuidedDiagonalFlatStep(GuidedCursorState cursor, SpeedBridgePatterns.Direction direction) {

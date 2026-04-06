@@ -39,7 +39,7 @@ public class GhostBridgeCoachConfigScreen extends GuiScreen {
     private static final long[] TARGET_INTERVAL_OPTIONS = {150L, 175L, 200L, 225L, 250L, 275L, 300L, 350L};
     private static final double[] TOLERANCE_OPTIONS = {0.10D, 0.15D, 0.20D, 0.25D, 0.30D, 0.35D};
     private static final int[] REVIEW_SEGMENT_OPTIONS = {1, 2, 3, 4, 5, 6, 8};
-    private static final int[] GUIDED_BLOCKS_BEFORE_JUMP_OPTIONS = {1, 2, 3, 4, 5};
+    private static final int[] GUIDED_BLOCKS_BEFORE_JUMP_OPTIONS = {0, 1, 2, 3};
 
     private static final int BUTTON_SAVE = 1000;
     private static final int BUTTON_BACK = 1001;
