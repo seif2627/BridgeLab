@@ -86,16 +86,15 @@ public final class UiDraw {
     }
 
     public static void drawShadow(UiTheme theme, int x, int y, int width, int height, int radius) {
-        drawRoundedRect(x - 2, y + 4, width + 4, height + 6, radius + 2, theme.shadowSoft);
-        drawRoundedRect(x - 1, y + 2, width + 2, height + 3, radius + 1, theme.shadowHard);
+        drawRoundedRect(x - 3, y + 7, width + 6, height + 8, radius + 3, theme.shadowSoft);
+        drawRoundedRect(x - 1, y + 3, width + 2, height + 4, radius + 1, theme.shadowHard);
         drawRoundedRect(x, y + 1, width, height + 1, radius, theme.panelShadow);
     }
 
     public static void drawPanelSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
         drawShadow(theme, x, y, width, height, radius);
         drawRoundedRect(x, y, width, height, radius, theme.panelFill);
-        drawRoundedRect(x + 1, y + 1, width - 2, Math.min(18, height - 2), Math.max(0, radius - 1), theme.panelHighlightStart);
-        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(32, height - 2), theme.panelHighlightStart, theme.panelHighlightEnd);
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(56, height - 2), theme.panelHighlightStart, theme.panelHighlightEnd);
         drawInnerBorder(x, y, width, height, radius, theme.panelBorder);
         if (theme.glass) {
             drawNoiseOverlay(x + 2, y + 2, width - 4, height - 4, theme.noiseColor, 8, 9);
@@ -104,12 +103,18 @@ public final class UiDraw {
 
     public static void drawCardSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
         drawRoundedRect(x, y, width, height, radius, theme.cardFill);
-        drawRoundedRect(x + 1, y + 1, width - 2, Math.min(14, height - 2), Math.max(0, radius - 1), theme.cardHighlightStart);
-        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(24, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(38, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
         drawInnerBorder(x, y, width, height, radius, theme.cardBorder);
         if (!theme.glass) {
             drawRectOutline(x, y, width, height, 1, theme.cardBorder);
         }
+    }
+
+    public static void drawSoftCardSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
+        drawRoundedRect(x, y, width, height, radius, theme.cardFill);
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(30, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
+        drawRect(x + 1, y + 1, width - 2, 1, theme.cardBorder);
+        drawRect(x + 1, y + height - 2, width - 2, 1, withAlpha(theme.cardBorder, 80));
     }
 
     public static void drawVerticalGradient(int x, int y, int width, int height, int startColor, int endColor) {

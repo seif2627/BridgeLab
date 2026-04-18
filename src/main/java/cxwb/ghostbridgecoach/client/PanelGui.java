@@ -45,14 +45,14 @@ public class PanelGui extends GuiScreen {
     private static final int[] PLAYER_TAB_IDS = {TAB_LIVE, TAB_SESSION};
     private static final int[] DEVELOPER_TAB_IDS = {TAB_LIVE, TAB_SESSION, TAB_REVIEWS, TAB_COMPARE, TAB_DEV};
 
-    private static final int HEADER_HEIGHT = 58;
-    private static final int TAB_HEIGHT = 22;
-    private static final int CONTENT_TOP = 88;
+    private static final int HEADER_HEIGHT = 60;
+    private static final int TAB_HEIGHT = 24;
+    private static final int CONTENT_TOP = 96;
     private static final int CONTENT_BOTTOM = 16;
     private static final int CONTENT_PADDING = 16;
     private static final int CLOSE_SIZE = 16;
     private static final int RESIZE_SIZE = 14;
-    private static final int ROW_ACTION_HEIGHT = 18;
+    private static final int ROW_ACTION_HEIGHT = 20;
     private static final int SESSION_ROW_HEIGHT = 102;
     private static final int SESSION_ROW_BODY_HEIGHT = 56;
     private static final int RESET_ROW_HEIGHT = 92;
@@ -63,7 +63,7 @@ public class PanelGui extends GuiScreen {
     private static final int REVIEW_CHART_HEIGHT = 60;
     private static final int MODAL_WIDTH = 340;
     private static final int PRACTICE_TOOL_COLUMNS = 3;
-    private static final int PRACTICE_TOOL_BUTTON_HEIGHT = 20;
+    private static final int PRACTICE_TOOL_BUTTON_HEIGHT = 22;
     private static final int PRACTICE_TOOL_BUTTON_GAP = 6;
     private static final int PRACTICE_TOOL_BUTTON_TOP = 28;
     private static final float MIN_SCALE = 0.75F;
@@ -77,7 +77,7 @@ public class PanelGui extends GuiScreen {
     private static final int CHART_TILE_SIZE = 4;
     private static final int TIMELINE_MIN_WINDOW_BUCKETS = 14;
     private static final int TIMELINE_MAX_WINDOW_BUCKETS = 28;
-    private static final int KEYBIND_BUTTON_HEIGHT = 20;
+    private static final int KEYBIND_BUTTON_HEIGHT = 22;
     private static final int KEYBIND_BUTTON_GAP = 6;
     private static final int KEYBIND_FACE_BUTTON_WIDTH = 54;
     private static final int KEYBIND_CLEAR_BUTTON_WIDTH = 18;
@@ -445,8 +445,8 @@ public class PanelGui extends GuiScreen {
             : "Release to resume the full interface";
         UiDraw.drawRoundedRect(shellX, shellY, shellWidth, shellHeight, 10, theme.cardFill);
         UiDraw.drawRectOutline(shellX, shellY, shellWidth, shellHeight, 1, theme.cardBorder);
-        fontRendererObj.drawString("Ghost Bridge Coach", shellX + 14, shellY + 12, theme.text);
-        UiDraw.drawRoundedRect(shellX + 14, shellY + 24, fontRendererObj.getStringWidth("Ghost Bridge Coach") + 4, 3, 2,
+        fontRendererObj.drawString("BridgeLab", shellX + 14, shellY + 12, theme.text);
+        UiDraw.drawRoundedRect(shellX + 14, shellY + 24, fontRendererObj.getStringWidth("BridgeLab") + 4, 3, 2,
             UiDraw.withAlpha(theme.accentStrong, 110));
         fontRendererObj.drawString(TAB_LABELS[currentTab], shellX + 14, shellY + 34, theme.accentStrong);
         fontRendererObj.drawString(action, shellX + 14, shellY + 50, theme.text);
@@ -534,29 +534,27 @@ public class PanelGui extends GuiScreen {
     }
 
     private void drawHeader(UiTheme theme, int uiWidth, int mouseX, int mouseY) {
-        UiDraw.drawRoundedRect(12, 10, uiWidth - 24, 38, 10, UiDraw.withAlpha(theme.cardFill, 170));
-        UiDraw.drawRectOutline(12, 10, uiWidth - 24, 38, 1, theme.cardBorder);
-        fontRendererObj.drawString("Ghost Bridge Coach", 22, 18, theme.text);
-        UiDraw.drawRoundedRect(22, 28, fontRendererObj.getStringWidth("Ghost Bridge Coach") + 4, 3, 2,
-            UiDraw.withAlpha(theme.accentStrong, 118));
-        fontRendererObj.drawString("Named sessions, clean reviews, fast compare", 22, 32, theme.subtle);
+        UiDraw.drawSoftCardSurface(theme, 12, 10, uiWidth - 24, 44, UiTheme.CARD_RADIUS);
+        UiDraw.drawRoundedRect(22, 18, 26, 26, 8, UiDraw.withAlpha(theme.accentStrong, 46));
+        UiDraw.drawRoundedRect(30, 25, 10, 12, 4, theme.accentStrong);
+        fontRendererObj.drawString("BridgeLab", 58, 16, theme.text);
+        fontRendererObj.drawString("Train. Analyze. Improve.  cxwb", 58, 30, theme.subtle);
 
-        int badgeX = uiWidth - 204;
+        int badgeX = uiWidth - 214;
         int badgeColor = recorder.isRecording() ? theme.success : getStateColor(theme, engine.getState());
         String badgeText = recorder.isRecording()
             ? "Recording"
             : DetectionEngine.getStateDisplayName(engine.getState());
-        UiDraw.drawRoundedRect(badgeX, 18, 72, 12, 6, UiDraw.withAlpha(badgeColor, 78));
-        drawCenteredString(trimToWidth(badgeText, 66), badgeX + 36, 20, badgeColor);
+        drawStatusChip(theme, badgeX, 21, 76, 18, trimToWidth(badgeText, 66), badgeColor, false);
 
-        drawThemePill(theme, uiWidth - 124, 18, 42, Theme.GLASS, mouseX, mouseY);
-        drawThemePill(theme, uiWidth - 78, 18, 46, Theme.MINECRAFT, mouseX, mouseY);
+        drawThemePill(theme, uiWidth - 138, 21, 52, Theme.GLASS, mouseX, mouseY);
+        drawThemePill(theme, uiWidth - 82, 21, 48, Theme.MINECRAFT, mouseX, mouseY);
         drawCloseButton(theme, uiWidth, mouseX, mouseY);
     }
 
     private void drawTabs(UiTheme theme, int uiWidth, int mouseX, int mouseY) {
         int[] visibleTabs = getVisibleTabs();
-        int tabY = 58;
+        int tabY = 64;
         int gap = 8;
         int tabWidth = (uiWidth - CONTENT_PADDING * 2 - gap * (visibleTabs.length - 1)) / visibleTabs.length;
         int startX = CONTENT_PADDING;
@@ -566,9 +564,9 @@ public class PanelGui extends GuiScreen {
             int tabX = startX + index * (tabWidth + gap);
             boolean active = tabId == currentTab;
             boolean hovered = isInside(mouseX, mouseY, tabX, tabY, tabWidth, TAB_HEIGHT);
-            int fill = active ? theme.tabActive : hovered ? theme.tabHover : theme.tabIdle;
+            int fill = active ? theme.accentFill : hovered ? theme.tabHover : theme.tabIdle;
             UiDraw.drawRoundedRect(tabX, tabY, tabWidth, TAB_HEIGHT, 8, fill);
-            UiDraw.drawRectOutline(tabX, tabY, tabWidth, TAB_HEIGHT, 1, active ? theme.toggleOn : theme.cardBorder);
+            UiDraw.drawRectOutline(tabX, tabY, tabWidth, TAB_HEIGHT, 1, active ? theme.accentStrong : theme.cardBorder);
             drawCenteredString(TAB_LABELS[tabId], tabX + tabWidth / 2, tabY + 7, active ? theme.text : theme.subtle);
         }
     }
@@ -589,18 +587,18 @@ public class PanelGui extends GuiScreen {
         drawCard(theme, x, cursorY, width, panelOpenCardHeight, "Panel Open");
         drawWrappedText("Live coaching stays reduced while the menu is open. Use this tab to adjust settings, then close the panel to judge real movement.",
             x + 14, cursorY + 30, width - 28, theme.text);
-        drawStatPair(theme, x + 14, classifierY, width - 28, "Background Classifier",
+        drawStatPair(theme, x + 14, classifierY, width - 28, "Classifier",
             DetectionEngine.getModeDisplayName(debug.state), getStateColor(theme, engine.getState()));
         cursorY += panelOpenCardHeight + UiTheme.SECTION_GAP;
 
         drawCard(theme, x, cursorY, width, getLiveDisplayCardHeight(width), "Display");
         drawStatPair(theme, x + 14, cursorY + 28, width - 28, "Theme",
-            config.getTheme() == Theme.GLASS ? "Glass" : "Blocky / Minecraft", theme.text);
+            config.getTheme() == Theme.GLASS ? "BridgeLab" : "Classic", theme.text);
         drawToggle(theme, x + 14, cursorY + 50, width - 28, "HUD", config.isHudEnabled(), mouseX, mouseY);
         drawToggle(theme, x + 14, cursorY + 70, width - 28, "Dev Overlay", config.isDevOverlayEnabled(), mouseX, mouseY);
         drawToggle(theme, x + 14, cursorY + 90, width - 28, "Blur", config.isBlurEnabled(), mouseX, mouseY);
         drawToggle(theme, x + 14, cursorY + 110, width - 28, "Drag Preview Hint", config.isDragPreviewHintEnabled(), mouseX, mouseY);
-        drawToggle(theme, x + 14, cursorY + 130, width - 28, "Developer Mode", config.isDeveloperModeEnabled(), mouseX, mouseY);
+        drawToggle(theme, x + 14, cursorY + 130, width - 28, getDeveloperModeLabel(), config.isDeveloperModeEnabled(), mouseX, mouseY);
         fontRendererObj.drawString("Panel Size", x + 14, cursorY + 156, theme.subtle);
         drawButton(theme, x + 88, cursorY + 152, 22, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, true);
         drawButton(theme, x + 114, cursorY + 152, 54, 18, "Reset", ButtonStyle.SECONDARY, mouseX, mouseY, true);
@@ -634,6 +632,7 @@ public class PanelGui extends GuiScreen {
 
         int toolButtonWidth = getPracticeToolButtonWidth(width);
         boolean singleplayerPracticeAvailable = isSingleplayerPracticeAvailable();
+        boolean practiceActionsAvailable = isPracticeStartActionAvailable();
         drawCard(theme, x, cursorY, width, 146, "Quick World Tools");
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, singleplayerPracticeAvailable);
@@ -648,14 +647,15 @@ public class PanelGui extends GuiScreen {
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, practiceActionsAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY,
-            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
+            isPracticeReturnActionAvailable());
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY,
-            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
+            isPracticeResetActionAvailable());
         drawWrappedText(getPracticeToolsNoteText(), x + 14, cursorY + 108, width - 28, theme.muted);
+        drawPracticeSafeModeTooltip(theme, mouseX, mouseY, width, cursorY);
         cursorY += 146 + UiTheme.SECTION_GAP;
 
         String hint = engine.getHintText();
@@ -778,7 +778,7 @@ public class PanelGui extends GuiScreen {
         int settingsCardHeight = Math.max(164, 126 + settingsHintHeight);
         drawCard(theme, x, cursorY, width, settingsCardHeight, "Player Settings");
         drawToggle(theme, x + 14, cursorY + 30, width - 28, "HUD Overlay", config.isHudEnabled(), mouseX, mouseY);
-        drawToggle(theme, x + 14, cursorY + 50, width - 28, "Developer Mode", config.isDeveloperModeEnabled(), mouseX, mouseY);
+        drawToggle(theme, x + 14, cursorY + 50, width - 28, getDeveloperModeLabel(), config.isDeveloperModeEnabled(), mouseX, mouseY);
         drawStatPair(theme, x + 14, cursorY + 74, width - 140, "Panel Scale",
             String.format(Locale.US, "%.2fx", config.getContentScale()), theme.text);
         drawButton(theme, x + width - 74, cursorY + 70, 22, 18, "-", ButtonStyle.SECONDARY, mouseX, mouseY, config.getContentScale() > MIN_SCALE);
@@ -797,6 +797,7 @@ public class PanelGui extends GuiScreen {
 
         int toolButtonWidth = getPracticeToolButtonWidth(width);
         boolean singleplayerPracticeAvailable = isSingleplayerPracticeAvailable();
+        boolean practiceActionsAvailable = isPracticeStartActionAvailable();
         drawCard(theme, x, cursorY, width, 146, "Practice Setup");
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(0), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "World Setup", ButtonStyle.PRIMARY, mouseX, mouseY, singleplayerPracticeAvailable);
@@ -811,14 +812,15 @@ public class PanelGui extends GuiScreen {
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(1), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "Refill Hotbar", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 0), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
-            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, singleplayerPracticeAvailable);
+            PRACTICE_TOOL_BUTTON_HEIGHT, "Mark Start", ButtonStyle.SECONDARY, mouseX, mouseY, practiceActionsAvailable);
         drawButton(theme, x + getPracticeToolButtonX(width, 1), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "Return Start", ButtonStyle.SECONDARY, mouseX, mouseY,
-            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
+            isPracticeReturnActionAvailable());
         drawButton(theme, x + getPracticeToolButtonX(width, 2), cursorY + getPracticeToolButtonY(2), toolButtonWidth,
             PRACTICE_TOOL_BUTTON_HEIGHT, "Reset Drill", ButtonStyle.DANGER, mouseX, mouseY,
-            singleplayerPracticeAvailable && config.hasMarkedStartPoint());
+            isPracticeResetActionAvailable());
         drawWrappedText(getPlayerPracticeSetupNoteText(), x + 14, cursorY + 108, width - 28, theme.muted);
+        drawPracticeSafeModeTooltip(theme, mouseX, mouseY, width, cursorY);
         cursorY += 146 + UiTheme.SECTION_GAP;
 
         int sessionIntroHeight = Math.max(74, 34 + getWrappedHeight(
@@ -862,11 +864,31 @@ public class PanelGui extends GuiScreen {
         return mc != null && mc.theWorld != null && !mc.isSingleplayer();
     }
 
+    private boolean isServerSafeModeActionLocked() {
+        return config.isMultiplayerSafeMode();
+    }
+
+    private boolean isPracticeStartActionAvailable() {
+        return isSingleplayerPracticeAvailable() && !isServerSafeModeActionLocked();
+    }
+
+    private boolean isPracticeReturnActionAvailable() {
+        return isPracticeStartActionAvailable() && config.hasMarkedStartPoint();
+    }
+
+    private boolean isPracticeResetActionAvailable() {
+        return isPracticeStartActionAvailable() && config.hasMarkedStartPoint();
+    }
+
+    private String getDeveloperModeLabel() {
+        return config.isDeveloperModeEnabled() ? "Developer Mode (Advanced)" : "Developer Mode";
+    }
+
     private String getTrainingModeStatusText() {
         if (config.getCoachingMode() == ModConfig.CoachingMode.GUIDED) {
             return engine.getCoachStatusText();
         }
-        return "Off hides ghost blocks. Guided is the stable release mode for this build, and Auto Detect is coming later.";
+        return "Off hides ghost blocks. Guided is the stable release mode for this build, and Auto Detect is coming soon.";
     }
 
     private void drawTrainingModeCard(UiTheme theme, int x, int y, int width, int mouseX, int mouseY) {
@@ -960,13 +982,55 @@ public class PanelGui extends GuiScreen {
         return PRACTICE_TOOL_BUTTON_TOP + row * (PRACTICE_TOOL_BUTTON_HEIGHT + PRACTICE_TOOL_BUTTON_GAP);
     }
 
+    private String getPracticeSafeModeTooltip(int mouseX, int mouseY, int width, int toolsY) {
+        if (!isServerSafeModeActionLocked()) {
+            return "";
+        }
+        int buttonWidth = getPracticeToolButtonWidth(width);
+        int actionRowY = toolsY + getPracticeToolButtonY(2);
+        for (int column = 0; column < 3; column++) {
+            if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, column), actionRowY,
+                buttonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
+                return "Disabled in Server Safe Mode";
+            }
+        }
+        return "";
+    }
+
+    private void drawPracticeSafeModeTooltip(UiTheme theme, int mouseX, int mouseY, int width, int toolsY) {
+        String tooltip = getPracticeSafeModeTooltip(mouseX, mouseY, width, toolsY);
+        if (tooltip.isEmpty()) {
+            return;
+        }
+        drawInlineTooltip(theme, mouseX + 8, mouseY - 20, Math.max(140, width / 2), tooltip);
+    }
+
+    private void drawInlineTooltip(UiTheme theme, int x, int y, int maxWidth, String text) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        int safeWidth = Math.max(96, Math.min(maxWidth, getViewportWidth() - 20));
+        WrappedTextBlock wrapped = getWrappedTextBlock(text, safeWidth - 14);
+        int tooltipWidth = Math.min(safeWidth,
+            Math.max(96, getLongestWrappedLineWidth(wrapped) + 14));
+        int tooltipHeight = Math.max(18, wrapped.height + 8);
+        int tooltipX = clamp(x, 8, Math.max(8, getViewportWidth() - tooltipWidth - 8));
+        int tooltipY = clamp(y, 8, Math.max(8, getViewportHeight() - tooltipHeight - 8));
+        UiDraw.drawRoundedRect(tooltipX, tooltipY, tooltipWidth, tooltipHeight, 7, theme.cardFill);
+        UiDraw.drawRectOutline(tooltipX, tooltipY, tooltipWidth, tooltipHeight, 1, theme.cardBorder);
+        drawWrappedText(text, tooltipX + 7, tooltipY + 4, tooltipWidth - 14, theme.text);
+    }
+
     private boolean isSingleplayerPracticeAvailable() {
         return mc != null && mc.isSingleplayer();
     }
 
     private String getPracticeToolsNoteText() {
+        if (isSingleplayerPracticeAvailable() && !isServerSafeModeActionLocked()) {
+            return "Quick Start: 1. Mark Start  2. Choose mode  3. Start bridging. Mark Start updates respawn and Reset Drill clears the current guided practice lane and sends you back to start.";
+        }
         if (isSingleplayerPracticeAvailable()) {
-            return "Singleplayer only. Mark Start updates respawn and clears tracked drill blocks. Reset Drill clears the current guided practice lane and sends you back to start.";
+            return "Quick Start: 1. Choose mode  2. Start bridging. Mark Start, Return to Start, and Reset Drill stay disabled while Server Safe Mode is on.";
         }
         return config.isMultiplayerSafeMode()
             ? "World helpers stay disabled on servers. Server Safe Mode keeps Guided live lanes conservative so multiplayer practice only arms from clean bridge openings."
@@ -974,8 +1038,11 @@ public class PanelGui extends GuiScreen {
     }
 
     private String getPlayerPracticeSetupNoteText() {
+        if (isSingleplayerPracticeAvailable() && !isServerSafeModeActionLocked()) {
+            return "Quick Start: 1. Mark Start  2. Choose mode  3. Start bridging. Guided speed training uses Mark Start before ghosts appear and Reset Drill clears tracked practice blocks tied to this anchor.";
+        }
         if (isSingleplayerPracticeAvailable()) {
-            return "Singleplayer only. Guided speed training requires Mark Start before any guided ghosts can appear. Reset Drill clears tracked practice blocks tied to this anchor.";
+            return "Quick Start: 1. Choose mode  2. Start bridging. Mark Start, Return to Start, and Reset Drill stay disabled while Server Safe Mode is on.";
         }
         return config.isMultiplayerSafeMode()
             ? "Singleplayer helpers stay disabled on servers. Guided mode can still arm a live lane from a clean bridge opening without Mark Start."
@@ -1748,7 +1815,7 @@ public class PanelGui extends GuiScreen {
             return;
         }
 
-        if (isInside(uiMouseX, uiMouseY, getUiWidth() - 30, 18, CLOSE_SIZE, CLOSE_SIZE)) {
+        if (isInside(uiMouseX, uiMouseY, getUiWidth() - 29, 22, CLOSE_SIZE, CLOSE_SIZE)) {
             closePanel();
             return;
         }
@@ -1768,7 +1835,7 @@ public class PanelGui extends GuiScreen {
         if (handleTabClick(uiMouseX, uiMouseY)) {
             return;
         }
-        if (isInside(uiMouseX, uiMouseY, 12, 10, getUiWidth() - 24, 38)) {
+        if (isInside(uiMouseX, uiMouseY, 12, 10, getUiWidth() - 24, 44)) {
             dragMode = DragMode.PANEL;
             dragOffsetX = mouseX - getPanelScreenX();
             dragOffsetY = mouseY - getPanelScreenY();
@@ -1966,13 +2033,13 @@ public class PanelGui extends GuiScreen {
             toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.refillHotbarBlocks());
         } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(2),
-            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && isPracticeStartActionAvailable()) {
             practiceHelper.showResult(practiceHelper.markStartPoint());
         } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(2),
-            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && isPracticeReturnActionAvailable()) {
             practiceHelper.showResult(practiceHelper.resetToMarkedStart());
         } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(2),
-            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && isPracticeResetActionAvailable()) {
             practiceHelper.showResult(practiceHelper.resetGuidedDrill());
         }
     }
@@ -2051,13 +2118,13 @@ public class PanelGui extends GuiScreen {
             toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
             practiceHelper.showResult(practiceHelper.refillHotbarBlocks());
         } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 0), toolsY + getPracticeToolButtonY(2),
-            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT)) {
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && isPracticeStartActionAvailable()) {
             practiceHelper.showResult(practiceHelper.markStartPoint());
         } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 1), toolsY + getPracticeToolButtonY(2),
-            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && isPracticeReturnActionAvailable()) {
             practiceHelper.showResult(practiceHelper.resetToMarkedStart());
         } else if (isInside(mouseX, mouseY, getPracticeToolButtonX(width, 2), toolsY + getPracticeToolButtonY(2),
-            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && config.hasMarkedStartPoint()) {
+            toolButtonWidth, PRACTICE_TOOL_BUTTON_HEIGHT) && isPracticeResetActionAvailable()) {
             practiceHelper.showResult(practiceHelper.resetGuidedDrill());
         }
     }
@@ -2699,14 +2766,15 @@ public class PanelGui extends GuiScreen {
         } else {
             UiDraw.drawCardSurface(theme, x, y, width, height, UiTheme.CARD_RADIUS);
         }
-        fontRendererObj.drawString(title, x + 12, y + 12, theme.text);
+        fontRendererObj.drawString(title, x + UiTheme.PADDING, y + 11, theme.text);
+        UiDraw.drawRoundedRect(x + UiTheme.PADDING, y + 23, 28, 2, 1, UiDraw.withAlpha(theme.accentStrong, 150));
     }
 
     private void drawButton(UiTheme theme, int x, int y, int width, int height, String label, ButtonStyle style,
                             int mouseX, int mouseY, boolean enabled) {
         boolean hovered = enabled && isInside(mouseX, mouseY, x, y, width, height);
         int fill = style == ButtonStyle.PRIMARY ? theme.accentFill
-            : style == ButtonStyle.DANGER ? UiDraw.withAlpha(theme.error, 110)
+            : style == ButtonStyle.DANGER ? UiDraw.withAlpha(theme.error, 96)
             : theme.pill;
         if (hovered) {
             fill = UiDraw.lighten(fill, 0.12F);
@@ -2715,18 +2783,21 @@ public class PanelGui extends GuiScreen {
             fill = UiDraw.withAlpha(theme.pill, 70);
         }
         UiDraw.drawRoundedRect(x, y, width, height, 8, fill);
-        UiDraw.drawRectOutline(x, y, width, height, 1, style == ButtonStyle.PRIMARY ? theme.toggleOn : theme.cardBorder);
+        UiDraw.drawRectOutline(x, y, width, height, 1, hovered ? UiDraw.withAlpha(theme.text, 54)
+            : style == ButtonStyle.PRIMARY ? theme.accentStrong : theme.cardBorder);
         drawCenteredString(trimToWidth(label, width - 8), x + width / 2, y + 6, enabled ? theme.text : theme.muted);
     }
 
     private void drawToggle(UiTheme theme, int x, int y, int width, String label, boolean value, int mouseX, int mouseY) {
         boolean hovered = isToggleHit(mouseX, mouseY, x, y, width);
-        UiDraw.drawRoundedRect(x, y, width, 18, 8, hovered ? theme.tabHover : theme.tabIdle);
-        UiDraw.drawRectOutline(x, y, width, 18, 1, theme.cardBorder);
-        fontRendererObj.drawString(label, x + 8, y + 6, theme.text);
-        int pillColor = value ? theme.toggleOn : theme.toggleOff;
-        UiDraw.drawRoundedRect(x + width - 34, y + 3, 26, 12, 6, UiDraw.withAlpha(pillColor, 92));
-        drawCenteredString(value ? "On" : "Off", x + width - 21, y + 6, pillColor);
+        UiDraw.drawRoundedRect(x, y, width, 20, 8, hovered ? theme.tabHover : theme.tabIdle);
+        UiDraw.drawRectOutline(x, y, width, 20, 1, hovered ? UiDraw.withAlpha(theme.text, 38) : theme.cardBorder);
+        fontRendererObj.drawString(label, x + 10, y + 7, theme.text);
+        int trackColor = value ? theme.toggleOn : theme.toggleOff;
+        int trackX = x + width - 44;
+        UiDraw.drawRoundedRect(trackX, y + 4, 34, 12, 6, value ? UiDraw.withAlpha(trackColor, 210) : trackColor);
+        UiDraw.drawRoundedRect(trackX + (value ? 20 : 2), y + 6, 8, 8, 4, theme.text);
+        fontRendererObj.drawString(value ? "On" : "Off", trackX - 22, y + 7, value ? theme.accentStrong : theme.muted);
     }
 
     private void drawScalePreviewCard(UiTheme theme, int x, int y, int width) {
@@ -2766,7 +2837,7 @@ public class PanelGui extends GuiScreen {
         UiDraw.drawRoundedRect(0, 0, rawWidth, rawHeight, 8, theme.cardFill);
         UiDraw.drawRectOutline(0, 0, rawWidth, rawHeight, 1, theme.cardBorder);
         UiDraw.drawRoundedRect(8, 7, 68, 12, 6, UiDraw.withAlpha(theme.accentStrong, 72));
-        fontRendererObj.drawString("Ghost Bridge Coach", 10, 9, theme.text);
+        fontRendererObj.drawString("BridgeLab", 10, 9, theme.text);
         UiDraw.drawRoundedRect(rawWidth - 52, 8, 42, 12, 6,
             UiDraw.withAlpha(getStateColor(theme, engine.getState()), 68));
         fontRendererObj.drawString(stateText, rawWidth - 48, 10, getStateColor(theme, engine.getState()));
@@ -3074,11 +3145,12 @@ public class PanelGui extends GuiScreen {
     private void drawSlider(UiTheme theme, int x, int y, int width, String label, float value, float min, float max) {
         SliderGeometry geometry = getSliderGeometry(x, y, width);
         fontRendererObj.drawString(label, x, y, theme.subtle);
-        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, geometry.trackWidth, 6, 3, theme.scrollTrack);
+        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, geometry.trackWidth, 8, 4, theme.scrollTrack);
         float normalized = (value - min) / Math.max(0.0001F, max - min);
         int fillWidth = Math.round(geometry.trackWidth * normalized);
-        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, fillWidth, 6, 3, theme.toggleOn);
-        UiDraw.drawRoundedRect(geometry.trackX - 4 + fillWidth, geometry.trackY - 3, 10, 12, 5, theme.accentStrong);
+        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, fillWidth, 8, 4, theme.toggleOn);
+        UiDraw.drawRoundedRect(geometry.trackX - 5 + fillWidth, geometry.trackY - 3, 12, 14, 6, theme.text);
+        UiDraw.drawRectOutline(geometry.trackX - 5 + fillWidth, geometry.trackY - 3, 12, 14, 1, theme.accentStrong);
         fontRendererObj.drawString(String.format(Locale.US, "%.2f", value), geometry.valueX, y, theme.text);
     }
 
@@ -3086,26 +3158,27 @@ public class PanelGui extends GuiScreen {
         SliderGeometry geometry = getSliderGeometry(x, y, width);
         int segmentSeconds = config.getReviewSegmentSeconds();
         fontRendererObj.drawString("Segment Size", x, y, theme.subtle);
-        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, geometry.trackWidth, 6, 3, theme.scrollTrack);
+        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, geometry.trackWidth, 8, 4, theme.scrollTrack);
         float normalized = (segmentSeconds - MIN_SEGMENT_SECONDS)
             / (float) Math.max(1, MAX_SEGMENT_SECONDS - MIN_SEGMENT_SECONDS);
         int fillWidth = Math.round(geometry.trackWidth * normalized);
-        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, fillWidth, 6, 3, theme.toggleOn);
-        UiDraw.drawRoundedRect(geometry.trackX - 4 + fillWidth, geometry.trackY - 3, 10, 12, 5, theme.accentStrong);
+        UiDraw.drawRoundedRect(geometry.trackX, geometry.trackY, fillWidth, 8, 4, theme.toggleOn);
+        UiDraw.drawRoundedRect(geometry.trackX - 5 + fillWidth, geometry.trackY - 3, 12, 14, 6, theme.text);
+        UiDraw.drawRectOutline(geometry.trackX - 5 + fillWidth, geometry.trackY - 3, 12, 14, 1, theme.accentStrong);
         fontRendererObj.drawString(segmentSeconds + "s", geometry.valueX, y, theme.text);
     }
 
     private void drawThemePill(UiTheme theme, int x, int y, int width, Theme targetTheme, int mouseX, int mouseY) {
         boolean active = config.getTheme() == targetTheme;
         boolean hovered = isInside(mouseX, mouseY, x, y, width, 18);
-        UiDraw.drawRoundedRect(x, y, width, 18, 8, active ? theme.tabActive : hovered ? theme.tabHover : theme.tabIdle);
-        UiDraw.drawRectOutline(x, y, width, 18, 1, active ? theme.toggleOn : theme.cardBorder);
-        drawCenteredString(targetTheme == Theme.GLASS ? "Glass" : "Blocky", x + width / 2, y + 6, active ? theme.text : theme.subtle);
+        UiDraw.drawRoundedRect(x, y, width, 18, 8, active ? theme.accentFill : hovered ? theme.tabHover : theme.tabIdle);
+        UiDraw.drawRectOutline(x, y, width, 18, 1, active ? theme.accentStrong : theme.cardBorder);
+        drawCenteredString(targetTheme == Theme.GLASS ? "Lab" : "Classic", x + width / 2, y + 6, active ? theme.text : theme.subtle);
     }
 
     private void drawCloseButton(UiTheme theme, int uiWidth, int mouseX, int mouseY) {
-        int x = uiWidth - 30;
-        int y = 18;
+        int x = uiWidth - 29;
+        int y = 22;
         boolean hovered = isInside(mouseX, mouseY, x, y, CLOSE_SIZE, CLOSE_SIZE);
         UiDraw.drawRoundedRect(x, y, CLOSE_SIZE, CLOSE_SIZE, 8, hovered ? UiDraw.withAlpha(theme.error, 120) : theme.pill);
         drawCenteredString("X", x + 8, y + 5, hovered ? theme.error : theme.text);
@@ -3138,6 +3211,14 @@ public class PanelGui extends GuiScreen {
         UiDraw.drawRoundedRect(badgeX, y, badgeWidth, 12, 6, UiDraw.withAlpha(color, 68));
         drawCenteredString(label, badgeX + badgeWidth / 2, y + 3, color);
         return badgeX - 6;
+    }
+
+    private void drawStatusChip(UiTheme theme, int x, int y, int width, int height, String label, int color, boolean strong) {
+        int fill = strong ? UiDraw.withAlpha(color, 190) : UiDraw.withAlpha(color, 46);
+        UiDraw.drawRoundedRect(x, y, width, height, Math.min(8, height / 2), fill);
+        UiDraw.drawRectOutline(x, y, width, height, 1, UiDraw.withAlpha(color, strong ? 210 : 100));
+        drawCenteredString(trimToWidth(label, width - 8), x + width / 2, y + Math.max(5, (height - fontRendererObj.FONT_HEIGHT) / 2 + 1),
+            strong ? theme.text : color);
     }
 
     private void drawStatPair(UiTheme theme, int x, int y, int width, String label, String value, int valueColor) {
@@ -3251,6 +3332,17 @@ public class PanelGui extends GuiScreen {
             return fontRendererObj.FONT_HEIGHT;
         }
         return getWrappedTextBlock(text, width).height;
+    }
+
+    private int getLongestWrappedLineWidth(WrappedTextBlock wrapped) {
+        if (wrapped == null || wrapped.lines.isEmpty()) {
+            return 0;
+        }
+        int maxWidth = 0;
+        for (String line : wrapped.lines) {
+            maxWidth = Math.max(maxWidth, fontRendererObj.getStringWidth(line));
+        }
+        return maxWidth;
     }
 
     private void drawScrollBar(UiTheme theme, int x, int y, int width, int height) {

@@ -97,9 +97,9 @@ public class LiveHudRenderer {
         GlStateManager.translate(layout.x, layout.y, 0.0F);
         GlStateManager.scale(hudScale, hudScale, 1.0F);
 
-        UiDraw.drawPanelSurface(theme, 0, 0, layout.rawWidth, layout.rawHeight, 8);
-        UiDraw.drawRoundedRect(8, 7, 68, 12, 6, UiDraw.withAlpha(theme.accentStrong, 72));
-        mc.fontRendererObj.drawString("Ghost Bridge Coach", padding, 9, theme.text);
+        UiDraw.drawPanelSurface(theme, 0, 0, layout.rawWidth, layout.rawHeight, 9);
+        UiDraw.drawRoundedRect(8, 7, 5, 13, 2, theme.accentStrong);
+        mc.fontRendererObj.drawString("BridgeLab", padding + 8, 8, theme.text);
         UiDraw.drawRoundedRect(layout.rawWidth - 62, 8, 52, 12, 6, UiDraw.withAlpha(getStateColor(theme, state), 68));
         mc.fontRendererObj.drawString(layout.stateText, layout.rawWidth - 58, 10, getStateColor(theme, state));
         mc.fontRendererObj.drawString(layout.rateText, padding, 25, theme.text);
@@ -120,7 +120,7 @@ public class LiveHudRenderer {
         }
 
         UiTheme theme = UiTheme.resolve(config.getTheme());
-        String text = "Ghost Bridge Coach - Press " + describeKey(config.getOpenPanelKeyCode());
+        String text = "BridgeLab - Press " + describeKey(config.getOpenPanelKeyCode());
         int hintWidth = mc.fontRendererObj.getStringWidth(text) + 14;
         float hintScale = getUiScaleCompensation(mc);
         int hintX = scaleBaseUiCoordinate(mc, 10);
@@ -208,7 +208,7 @@ public class LiveHudRenderer {
             : config.getCoachingMode() == ModConfig.CoachingMode.OFF ? "Off"
                 : engine.isCoachReady() ? "Go" : "Hold";
         int rawWidth = Math.max(HUD_MIN_WIDTH,
-            Math.max(mc.fontRendererObj.getStringWidth("Ghost Bridge Coach") + padding * 2 + pillWidth,
+            Math.max(mc.fontRendererObj.getStringWidth("BridgeLab") + padding * 2 + pillWidth,
                 Math.max(mc.fontRendererObj.getStringWidth(rateText),
                     getLongestLineWidth(hintLines)) + padding * 2));
         rawWidth = Math.min(availableRawWidth, rawWidth);

@@ -4,8 +4,8 @@ package cxwb.ghostbridgecoach.client.ui;
  * Visual themes for the panel and HUD.
  */
 public enum Theme {
-    MINECRAFT("Minecrafty"),
-    GLASS("Glass");
+    MINECRAFT("Classic"),
+    GLASS("BridgeLab");
 
     private final String displayName;
 
