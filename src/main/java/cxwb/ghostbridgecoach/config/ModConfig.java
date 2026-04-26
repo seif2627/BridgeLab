@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Properties;
 
 import org.lwjgl.input.Keyboard;
@@ -13,11 +14,11 @@ import cxwb.ghostbridgecoach.client.ui.UiTheme;
 import cxwb.ghostbridgecoach.features.GroundTruthLabel;
 
 /**
- * Configuration manager for Ghost Bridge Coach.
+ * Configuration manager for BridgeLab.
  */
 public class ModConfig {
 
-    private static final int PANEL_TAB_COUNT = 5;
+    private static final int PANEL_PAGE_COUNT = 8;
 
     public enum CoachingMode {
         OFF("off", "Off"),
@@ -294,7 +295,8 @@ public class ModConfig {
     private double tolerancePercent = 0.20D;
     private boolean firstRunHint = true;
     private boolean debugLoggingEnabled = true;
-    private Theme theme = Theme.GLASS;
+    private Theme theme = Theme.DARK;
+    private int accentColor = 0xFF22C55E;
     private boolean blurEnabled = false;
     private boolean dragPreviewHintEnabled = true;
     private boolean developerModeEnabled = false;
@@ -304,7 +306,7 @@ public class ModConfig {
     private GroundTruthLabel devCurrentLabel = GroundTruthLabel.SPEED_BRIDGE;
     private boolean devUseGzip = false;
     private int lastPanelTab = 0;
-    private final int[] tabScrollOffsets = new int[PANEL_TAB_COUNT];
+    private final int[] tabScrollOffsets = new int[PANEL_PAGE_COUNT];
     private int reviewSegmentSeconds = 3;
     private String activeWorldKey = "";
     private boolean markedStartSet = false;
@@ -314,7 +316,7 @@ public class ModConfig {
     private float markedStartYaw = 0.0F;
     private float markedStartPitch = 0.0F;
     private GuidedDiagonalFace guidedDiagonalFace = GuidedDiagonalFace.FACE_A;
-    private int openPanelKeyCode = Keyboard.KEY_EQUALS;
+    private int openPanelKeyCode = Keyboard.KEY_RSHIFT;
     private boolean openPanelKeyCustomized = false;
     private final int[] guidedPresetKeyCodes = new int[GuidedPreset.values().length];
     private final GuidedDiagonalFace[] guidedPresetFaces = new GuidedDiagonalFace[GuidedPreset.values().length];
@@ -354,7 +356,8 @@ public class ModConfig {
         tolerancePercent = 0.20D;
         firstRunHint = true;
         debugLoggingEnabled = true;
-        theme = Theme.GLASS;
+        theme = Theme.DARK;
+        accentColor = 0xFF22C55E;
         blurEnabled = false;
         dragPreviewHintEnabled = true;
         developerModeEnabled = false;
@@ -376,7 +379,7 @@ public class ModConfig {
         markedStartYaw = 0.0F;
         markedStartPitch = 0.0F;
         guidedDiagonalFace = GuidedDiagonalFace.FACE_A;
-        openPanelKeyCode = Keyboard.KEY_EQUALS;
+        openPanelKeyCode = Keyboard.KEY_RSHIFT;
         openPanelKeyCustomized = false;
         for (int index = 0; index < guidedPresetKeyCodes.length; index++) {
             guidedPresetKeyCodes[index] = Keyboard.KEY_NONE;
@@ -450,7 +453,8 @@ public class ModConfig {
         tolerancePercent = clampTolerance(getDouble(properties, "tolerancePercent", 0.20D));
         firstRunHint = getBoolean(properties, "firstRunHint", true);
         debugLoggingEnabled = getBoolean(properties, "debugLoggingEnabled", true);
-        theme = Theme.fromString(properties.getProperty("theme"), Theme.GLASS);
+        theme = Theme.fromString(properties.getProperty("theme"), Theme.DARK);
+        accentColor = getColor(properties, "accentColor", 0xFF22C55E);
         blurEnabled = getBoolean(properties, "blurEnabled", false);
         dragPreviewHintEnabled = getBoolean(properties, "dragPreviewHintEnabled", true);
         developerModeEnabled = getBoolean(properties, "developerModeEnabled", false);
@@ -466,8 +470,11 @@ public class ModConfig {
         reviewSegmentSeconds = clampReviewSegmentSeconds(getInt(properties, "reviewSegmentSeconds", 3));
         guidedDiagonalFace = GuidedDiagonalFace.fromString(properties.getProperty("guidedDiagonalFace"),
             GuidedDiagonalFace.FACE_A);
-        openPanelKeyCode = normalizeKeyCode(getInt(properties, "openPanelKeyCode", Keyboard.KEY_EQUALS));
+        openPanelKeyCode = normalizeKeyCode(getInt(properties, "openPanelKeyCode", Keyboard.KEY_RSHIFT));
         openPanelKeyCustomized = getBoolean(properties, "openPanelKeyCustomized", false);
+        if (!openPanelKeyCustomized && openPanelKeyCode == Keyboard.KEY_EQUALS) {
+            openPanelKeyCode = Keyboard.KEY_RSHIFT;
+        }
         for (GuidedPreset preset : GuidedPreset.values()) {
             guidedPresetKeyCodes[preset.ordinal()] = normalizeKeyCode(
                 getInt(properties, "guidedPresetKey." + preset.getId(), Keyboard.KEY_NONE));
@@ -521,6 +528,7 @@ public class ModConfig {
         properties.setProperty("firstRunHint", Boolean.toString(firstRunHint));
         properties.setProperty("debugLoggingEnabled", Boolean.toString(debugLoggingEnabled));
         properties.setProperty("theme", theme.name());
+        properties.setProperty("accentColor", toHexColor(accentColor));
         properties.setProperty("blurEnabled", Boolean.toString(blurEnabled));
         properties.setProperty("dragPreviewHintEnabled", Boolean.toString(dragPreviewHintEnabled));
         properties.setProperty("developerModeEnabled", Boolean.toString(developerModeEnabled));
@@ -551,7 +559,7 @@ public class ModConfig {
         FileOutputStream output = null;
         try {
             output = new FileOutputStream(configFile);
-            properties.store(output, "Ghost Bridge Coach settings");
+        properties.store(output, "BridgeLab settings");
         } catch (IOException ignored) {
         } finally {
             if (output != null) {
@@ -928,7 +936,16 @@ public class ModConfig {
     }
 
     public void setTheme(Theme theme) {
-        this.theme = theme == null ? Theme.GLASS : theme;
+        this.theme = theme == null ? Theme.DARK : theme;
+        save();
+    }
+
+    public int getAccentColor() {
+        return accentColor;
+    }
+
+    public void setAccentColor(int accentColor) {
+        this.accentColor = 0xFF000000 | (accentColor & 0x00FFFFFF);
         save();
     }
 
@@ -1104,7 +1121,7 @@ public class ModConfig {
     }
 
     public boolean isAutoDetectAvailable() {
-        return false;
+        return true;
     }
 
     private CoachingMode sanitizeCoachingMode(CoachingMode mode) {
@@ -1148,11 +1165,11 @@ public class ModConfig {
     }
 
     private float clampScale(float scale) {
-        return Math.max(0.75f, Math.min(1.5f, scale));
+        return Math.max(0.60f, Math.min(1.25f, scale));
     }
 
     private float clampUiScale(float scale) {
-        return Math.max(0.75f, Math.min(1.50f, scale));
+        return Math.max(0.80f, Math.min(1.20f, scale));
     }
 
     private long clampTarget(long interval) {
@@ -1164,7 +1181,7 @@ public class ModConfig {
     }
 
     private int clampPanelTab(int tab) {
-        return Math.max(0, Math.min(4, tab));
+        return Math.max(0, Math.min(PANEL_PAGE_COUNT - 1, tab));
     }
 
     private int clampReviewSegmentSeconds(int seconds) {
@@ -1228,6 +1245,34 @@ public class ModConfig {
         }
     }
 
+    private int getColor(Properties properties, String key, int fallback) {
+        String value = properties.getProperty(key);
+        if (value == null || value.trim().isEmpty()) {
+            return fallback;
+        }
+
+        String normalized = value.trim();
+        if (normalized.startsWith("#")) {
+            normalized = normalized.substring(1);
+        }
+        if (normalized.startsWith("0x") || normalized.startsWith("0X")) {
+            normalized = normalized.substring(2);
+        }
+        try {
+            return 0xFF000000 | (int) Long.parseLong(normalized, 16);
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private String toHexColor(int color) {
+        String hex = Integer.toHexString(color & 0x00FFFFFF).toUpperCase(Locale.US);
+        while (hex.length() < 6) {
+            hex = "0" + hex;
+        }
+        return "#" + hex;
+    }
+
     private void loadActiveWorldStartPoint() {
         clearActiveWorldStartPoint();
         if (activeWorldKey.isEmpty()) {
@@ -1281,7 +1326,7 @@ public class ModConfig {
         FileOutputStream output = null;
         try {
             output = new FileOutputStream(getWorldStartFile(activeWorldKey));
-            properties.store(output, "Ghost Bridge Coach world start marker");
+            properties.store(output, "BridgeLab world start marker");
         } catch (IOException ignored) {
         } finally {
             if (output != null) {

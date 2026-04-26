@@ -13,13 +13,13 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 
 /**
- * Forge keybind registration and in-mod synchronization for Ghost Bridge Coach.
+ * Forge keybind registration and in-mod synchronization for BridgeLab.
  */
 public final class GhostCoachKeybinds {
 
-    private static final String PANEL_CATEGORY = "Ghost Bridge Coach";
-    private static final String PRESET_CATEGORY = "Ghost Bridge Coach Presets";
-    private static final String ACTION_CATEGORY = "Ghost Bridge Coach Actions";
+    private static final String PANEL_CATEGORY = "BridgeLab";
+    private static final String PRESET_CATEGORY = "BridgeLab Presets";
+    private static final String ACTION_CATEGORY = "BridgeLab Actions";
 
     public static final class ReboundBinding {
         private final String displayName;
@@ -43,19 +43,19 @@ public final class GhostCoachKeybinds {
     public GhostCoachKeybinds(ModConfig config) {
         this.mc = Minecraft.getMinecraft();
         this.config = config;
-        this.openPanelBinding = new KeyBinding("Open Ghost Bridge Coach",
+        this.openPanelBinding = new KeyBinding("Open BridgeLab",
             config.getOpenPanelKeyCode(), PANEL_CATEGORY);
         this.presetBindings = new EnumMap<ModConfig.GuidedPreset, KeyBinding>(ModConfig.GuidedPreset.class);
         this.actionBindings = new EnumMap<ModConfig.CoreActionKeybind, KeyBinding>(ModConfig.CoreActionKeybind.class);
         for (ModConfig.GuidedPreset preset : ModConfig.GuidedPreset.values()) {
             presetBindings.put(preset, new KeyBinding(
-                "Ghost Bridge Coach: " + preset.getDisplayName(),
+                "BridgeLab: " + preset.getDisplayName(),
                 config.getGuidedPresetKeyCode(preset),
                 PRESET_CATEGORY));
         }
         for (ModConfig.CoreActionKeybind action : ModConfig.CoreActionKeybind.values()) {
             actionBindings.put(action, new KeyBinding(
-                "Ghost Bridge Coach: " + action.getDisplayName(),
+                "BridgeLab: " + action.getDisplayName(),
                 config.getCoreActionKeyCode(action),
                 ACTION_CATEGORY));
         }

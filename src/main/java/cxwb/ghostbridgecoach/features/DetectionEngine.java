@@ -35,7 +35,7 @@ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
  */
 public class DetectionEngine {
 
-    private static final Logger LOGGER = LogManager.getLogger("GhostBridgeCoach");
+    private static final Logger LOGGER = LogManager.getLogger("BridgeLab");
 
     private static final int MAX_HISTORY_SIZE = 100;
     private static final int MAX_TRACE_SIZE = 80;
@@ -84,9 +84,9 @@ public class DetectionEngine {
     private static final int GUIDED_PRACTICE_RESET_HORIZONTAL_RADIUS = 8;
     private static final int GUIDED_PRACTICE_RESET_VERTICAL_RADIUS = 4;
     private static final long GUIDED_AUTO_RETURN_COOLDOWN_MS = 1800L;
-    private static final double GUIDED_AUTO_RETURN_Y_DROP = 6.0D;
-    private static final double GUIDED_AUTO_RETURN_EARLY_Y_DROP = 2.5D;
-    private static final float GUIDED_AUTO_RETURN_FALL_DISTANCE = 5.0F;
+    private static final double GUIDED_AUTO_RETURN_Y_DROP = 1.0D;
+    private static final double GUIDED_AUTO_RETURN_EARLY_Y_DROP = 1.0D;
+    private static final float GUIDED_AUTO_RETURN_FALL_DISTANCE = 1.0F;
     private static final long GUIDED_LIVE_START_WINDOW_MS = 700L;
 
     private final Minecraft mc;
@@ -662,7 +662,7 @@ public class DetectionEngine {
 
         if (config.isDebugLoggingEnabled()) {
             LOGGER.info(
-                "GhostBridgeCoach placement detected: mode={}, pps={}, movesPerJump={}, verticalGainRatio={}, placementStdDev={}, jumpStdDev={}, speedPattern={}, reason={}",
+                "BridgeLab placement detected: mode={}, pps={}, movesPerJump={}, verticalGainRatio={}, placementStdDev={}, jumpStdDev={}, speedPattern={}, reason={}",
                 analysis.mode,
                 Integer.valueOf(placementsPerSecond),
                 Double.valueOf(snapshot.movesPerJump),
@@ -1872,7 +1872,7 @@ public class DetectionEngine {
 
     private CoachPlan buildAutoDetectCoachPlan(long now) {
         if (!config.isAutoDetectAvailable()) {
-            return CoachPlan.none("Auto Detect coming later. Guided is the stable release mode.");
+            return CoachPlan.none("Auto Detect coming soon. Guided is the stable release mode.");
         }
         if (!hasPlayerAndWorld()) {
             return CoachPlan.none("Auto Detect: waiting for a loaded world.");
@@ -3144,7 +3144,7 @@ public class DetectionEngine {
         if (coachingMode == ModConfig.CoachingMode.OFF) {
             return config.isAutoDetectAvailable()
                 ? "Coaching mode is off. Select Auto Detect or Guided to show ghost blocks."
-                : "Coaching mode is off. Guided is the stable release mode and Auto Detect is coming later.";
+                : "Coaching mode is off. Guided is the stable release mode and Auto Detect is coming soon.";
         }
         if (coachingMode == ModConfig.CoachingMode.GUIDED) {
             BlockPos startAnchor = getGuidedStartAnchor(now);
@@ -3182,7 +3182,7 @@ public class DetectionEngine {
         }
 
         if (!config.isAutoDetectAvailable()) {
-            return "Auto Detect coming later. Guided is the stable release mode.";
+            return "Auto Detect coming soon. Guided is the stable release mode.";
         }
         if (lastCoachPlan == null || !lastCoachPlan.isActive() || currentState == BridgingState.IDLE) {
             return "Auto Detect: waiting for a straight or diagonal bridge pattern.";
@@ -3220,7 +3220,7 @@ public class DetectionEngine {
             }
         }
         if (!config.isAutoDetectAvailable()) {
-            return "Next block: Auto Detect coming later";
+            return "Next block: Auto Detect coming soon";
         }
         if (lastCoachPlan == null || lastCoachPlan.getPrimaryGhost() == null) {
             return "Next block: waiting for a straight or diagonal bridge lane";
@@ -3241,7 +3241,7 @@ public class DetectionEngine {
             return config.getGuidedTrainingDisplayName();
         }
         if (!config.isAutoDetectAvailable()) {
-            return "Auto Detect (Coming Later)";
+            return "Auto Detect (Coming Soon)";
         }
         return lastCoachPlan == null || !lastCoachPlan.isActive()
             ? "Auto Detect"

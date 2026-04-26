@@ -39,7 +39,7 @@ import net.minecraft.util.MovementInput;
  */
 public final class DevRecorder {
 
-    private static final Logger LOGGER = LogManager.getLogger("GhostBridgeCoach");
+    private static final Logger LOGGER = LogManager.getLogger("BridgeLab");
 
     private static final int QUEUE_CAPACITY = 8192;
     private static final int WRITER_BUFFER_SIZE = 64 * 1024;
@@ -116,7 +116,7 @@ public final class DevRecorder {
             recording = false;
             config.setDevRecordingEnabled(false);
             lastStatusText = "Unable to open dev log file.";
-            LOGGER.warn("GhostBridgeCoach dev recorder failed to start", exception);
+            LOGGER.warn("BridgeLab dev recorder failed to start", exception);
         }
     }
 
@@ -465,7 +465,7 @@ public final class DevRecorder {
 
         droppedLines++;
         if (droppedLines == 1L || droppedLines % 256L == 0L) {
-            LOGGER.warn("GhostBridgeCoach dev recorder queue full, dropping events ({} dropped)", Long.valueOf(droppedLines));
+            LOGGER.warn("BridgeLab dev recorder queue full, dropping events ({} dropped)", Long.valueOf(droppedLines));
         }
     }
 
@@ -474,7 +474,7 @@ public final class DevRecorder {
         recording = false;
         config.setDevRecordingEnabled(false);
         lastStatusText = failedFile == null ? "Dev recorder write failed." : "Dev recorder write failed: " + failedFile.getAbsolutePath();
-        LOGGER.warn("GhostBridgeCoach dev recorder writer failed", throwable);
+            LOGGER.warn("BridgeLab dev recorder writer failed", throwable);
         closeWriterQuietly();
         currentLogFile = null;
     }

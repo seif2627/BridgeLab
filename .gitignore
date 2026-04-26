@@ -14,3 +14,11 @@ out/
 # Minecraft
 run/
 crash-reports/
+
+# Local reference/download/cache folders
+.codex/
+sourcecode/
+development/presentation/
+__pycache__/
+*.pyc
+*.bak

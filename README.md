@@ -1,44 +1,52 @@
-# Ghost Bridge Coach
+# LabBridge
 
-Forge 1.8.9 practice overlay for ghost/ninja bridging.
+![LabBridge banner](src/main/resources/assets/ghostbridgecoach/textures/gui/bl_banner.png)
 
-## Controls
+Advanced bridging training + ghost visualization mod for Minecraft 1.8.9.
 
-- `Right Shift`: open or close the main panel
-- `P`: toggle the live HUD
-- Bottom-right grip: scale the whole panel
-- `Ctrl` + bottom-right grip drag: change the logical panel width/height
+## Default Keybind
 
-## What Changed
+- `=` opens the BridgeLab UI on first launch by default.
+- Open UI, preset hotkeys, and core action hotkeys can all be changed inside the mod UI.
 
-- Added theme selection: `Glass` and `Minecrafty`
-- Added panel scale and HUD scale sliders
-- Added optional full-screen blur for the Glass theme
-- Tightened ninja detection so hold-right, standing still, jumping, and towering do not become graded ninja timing
-- Added blocky review graphs and saved-session compare cards
-- Added singleplayer practice helpers for world setup and block refills
-- Kept the fading outline system and expanded it across `good`, `bad`, `hold`, and `tower`
+## Features
 
-## Config And Session Files
+- Guided practice for stable bridge coaching
+- Preset system for straight, diagonal, and jump drills
+- Face A / Face B selection for diagonal drills
+- UI editor with move + resize controls for the HUD and dev overlay
+- Server Safe Mode for conservative multiplayer use
+- Session review and saved run comparison tools
 
-Ghost Bridge Coach now stores files under:
+## Quick Start
+
+1. Mark Start
+2. Choose mode
+3. Start bridging
+
+If Server Safe Mode is on, world-helper actions such as Mark Start, Return to Start, and Reset Drill stay disabled until you turn Safe Mode off.
+
+## Files
+
+LabBridge stores user data under the normal Minecraft config folder.
+
+The technical config namespace remains `ghostbridgecoach` for compatibility with existing installs:
 
 - `config/ghostbridgecoach/settings.properties`
 - `config/ghostbridgecoach/sessions/*.json`
+- `config/ghostbridgecoach/dev/*.json.gz` when developer logging is enabled
 
-In the dev run directory that is usually:
+In a Forge dev environment that is typically under `run/config/ghostbridgecoach/`.
 
-- `run/config/ghostbridgecoach/settings.properties`
-- `run/config/ghostbridgecoach/sessions/*.json`
+## Known Issue Fixes
 
-## Resetting First-Run State
+- Fixed OneConfig Appearance theme switching by forcing a full BridgeLab UI rebuild after theme or accent changes, preventing cached cards, backgrounds, and controls from keeping stale colors.
 
-For a clean first-run test:
+## Release Notes
 
-1. Close Minecraft.
-2. Delete `config/ghostbridgecoach/settings.properties`.
-3. Optionally delete `config/ghostbridgecoach/sessions/` if you want to clear saved compares too.
+- Auto Detect is currently disabled for release builds and is shown as coming soon.
+- Guided mode is the supported live coaching mode.
 
-## Blur Note
+## Warning
 
-The blur option uses Minecraft's built-in full-screen post shader. Leave it off if readability drops or another shader is already active.
+LabBridge is a practice tool. It is not intended for competitive servers.

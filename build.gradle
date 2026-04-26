@@ -15,7 +15,7 @@ apply plugin: 'net.minecraftforge.gradle.forge'
 
 version = "1.0.0"
 group = "cxwb.ghostbridgecoach"
-archivesBaseName = "GhostBridgeCoach"
+archivesBaseName = "BridgeLab"
 
 sourceCompatibility = 1.8
 targetCompatibility = 1.8
@@ -26,8 +26,23 @@ minecraft {
     mappings = "stable_22"
 }
 
+repositories {
+    maven {
+        name = "polyfrost"
+        url = "https://repo.polyfrost.org/releases"
+    }
+}
+
+configurations {
+    shade
+}
+
 dependencies {
-    // No external dependencies
+    compileOnly "cc.polyfrost:oneconfig-1.8.9-forge:0.2.2-alpha228"
+    runtime "cc.polyfrost:oneconfig-wrapper-launchwrapper:1.0.0-beta17"
+    shade("cc.polyfrost:oneconfig-wrapper-launchwrapper:1.0.0-beta17") {
+        transitive = false
+    }
 }
 
 processResources {
@@ -43,6 +58,23 @@ processResources {
         exclude 'mcmod.info'
     }
 }
+
+jar {
+    from {
+        configurations.shade.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    manifest {
+        attributes(
+            "ModSide": "CLIENT",
+            "ForceLoadAsMod": "true",
+            "TweakOrder": "0",
+            "TweakClass": "cc.polyfrost.oneconfig.loader.stage0.LaunchWrapperTweaker"
+        )
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+runClient.classpath += files("${minecraft.runDir}/OneConfig/OneConfig (1.8.9-forge).jar")
 
 eclipse {
     classpath.plusConfigurations += configurations.provided

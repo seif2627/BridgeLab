@@ -311,7 +311,7 @@ public class SessionRecorder {
 
         savedSessions.clear();
         archiveStatusText = deletedAll
-            ? "Ghost Bridge Coach sessions reset."
+            ? "BridgeLab sessions reset."
             : "Some saved sessions could not be deleted.";
         return deletedAll;
     }

@@ -9,6 +9,7 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 
 import cxwb.ghostbridgecoach.client.GhostCoachKeybinds;
+import cxwb.ghostbridgecoach.client.config.BridgeLabOneConfig;
 import cxwb.ghostbridgecoach.config.ModConfig;
 import cxwb.ghostbridgecoach.events.ModEventHandler;
 import cxwb.ghostbridgecoach.features.DevRecorder;
@@ -16,7 +17,7 @@ import cxwb.ghostbridgecoach.features.DetectionEngine;
 import cxwb.ghostbridgecoach.features.SessionRecorder;
 
 /**
- * Ghost Bridge Coach - A Minecraft mod for bridging practice.
+ * BridgeLab - A Minecraft mod for bridging practice.
  *
  * Tracks player bridging stats and provides real-time feedback.
  *
@@ -30,7 +31,7 @@ import cxwb.ghostbridgecoach.features.SessionRecorder;
 public class GhostBridgeCoach {
 
     public static final String MODID = "ghostbridgecoach";
-    public static final String NAME = "Ghost Bridge Coach";
+    public static final String NAME = "BridgeLab";
     public static final String VERSION = "1.0.0";
 
     private static GhostBridgeCoach instance;
@@ -41,6 +42,7 @@ public class GhostBridgeCoach {
     private DevRecorder devRecorder;
     private GhostCoachKeybinds keybinds;
     private ModEventHandler eventHandler;
+    private BridgeLabOneConfig oneConfig;
 
     /**
      * Gets mod instance.
@@ -88,6 +90,24 @@ public class GhostBridgeCoach {
         return keybinds;
     }
 
+    public BridgeLabOneConfig getOneConfig() {
+        return oneConfig;
+    }
+
+    public void openOneConfigGui() {
+        if (oneConfig != null) {
+            BridgeLabOneConfig.syncToRuntime();
+            oneConfig.openGui();
+        }
+    }
+
+    public void openOneConfigMainGui() {
+        if (oneConfig != null) {
+            BridgeLabOneConfig.syncToRuntime();
+            oneConfig.openMainGui();
+        }
+    }
+
     /**
      * Pre-initialization.
      */
@@ -95,6 +115,7 @@ public class GhostBridgeCoach {
     public void preInit(FMLPreInitializationEvent event) {
         instance = this;
         config = new ModConfig(event.getModConfigurationDirectory());
+        oneConfig = new BridgeLabOneConfig(config);
         File runtimeRoot = event.getModConfigurationDirectory().getParentFile();
         File dataDirectory = runtimeRoot == null
             ? new File(GhostBridgeCoach.MODID)
@@ -112,6 +133,7 @@ public class GhostBridgeCoach {
     public void init(FMLInitializationEvent event) {
         keybinds.registerAll();
         eventHandler = new ModEventHandler(engine, recorder, devRecorder, config, keybinds);
+        BridgeLabOneConfig.bindRuntime(engine, recorder, devRecorder, config);
         MinecraftForge.EVENT_BUS.register(eventHandler);
     }
 }

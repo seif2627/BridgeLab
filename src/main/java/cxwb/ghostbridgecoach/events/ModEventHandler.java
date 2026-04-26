@@ -4,9 +4,11 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
 
+import cxwb.ghostbridgecoach.GhostBridgeCoach;
 import cxwb.ghostbridgecoach.client.GhostCoachKeybinds;
 import cxwb.ghostbridgecoach.client.LiveHudRenderer;
-import cxwb.ghostbridgecoach.client.PanelGui;
+import cxwb.ghostbridgecoach.client.config.BridgeLabOneConfig;
+import cxwb.ghostbridgecoach.client.ui.UiDraw;
 import cxwb.ghostbridgecoach.client.ui.UiTheme;
 import cxwb.ghostbridgecoach.config.ModConfig;
 import cxwb.ghostbridgecoach.features.DevRecorder;
@@ -29,11 +31,11 @@ import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 /**
- * Event handler for Ghost Bridge Coach.
+ * Event handler for BridgeLab.
  */
 public class ModEventHandler {
 
-    private static final Logger LOGGER = LogManager.getLogger("GhostBridgeCoach");
+    private static final Logger LOGGER = LogManager.getLogger("BridgeLab");
     private static final long CUE_SOUND_COOLDOWN_MS = 120L;
     private static final ResourceLocation CUE_SOUND = new ResourceLocation("note.pling");
     private final Minecraft mc;
@@ -86,6 +88,7 @@ public class ModEventHandler {
         }
 
         syncWorldContext();
+        BridgeLabOneConfig.syncToRuntime();
 
         boolean useItemDown = mc.gameSettings != null && mc.gameSettings.keyBindUseItem.isKeyDown();
         boolean useItemPressedEdge = useItemDown && !previousUseItemDown;
@@ -106,8 +109,11 @@ public class ModEventHandler {
 
         if (engine.consumeGuidedAutoReturnRequest()) {
             boolean autoReturnSuccess = practiceHelper.autoReturnToMarkedStart();
+            if (autoReturnSuccess) {
+                practiceHelper.showReturnedToStart(recorder);
+            }
             if (config.isDebugLoggingEnabled()) {
-                LOGGER.info("GhostBridgeCoach guided auto return {}", autoReturnSuccess ? "completed" : "failed");
+            LOGGER.info("BridgeLab guided auto return {}", autoReturnSuccess ? "completed" : "failed");
             }
         }
 
@@ -127,7 +133,6 @@ public class ModEventHandler {
             return;
         }
 
-        hudRenderer.render();
         renderDevOverlay();
     }
 
@@ -153,7 +158,7 @@ public class ModEventHandler {
         boolean state = Keyboard.getEventKeyState();
 
         if (state && keybinds != null && keybinds.consumeOpenPanelPress()) {
-            togglePanel();
+            openOneConfig();
             return;
         }
 
@@ -191,21 +196,14 @@ public class ModEventHandler {
     }
 
     /**
-     * Toggles panel open/closed.
+     * Opens BridgeLab's real OneConfig settings UI.
      */
-    private void togglePanel() {
-        if (mc.currentScreen instanceof PanelGui) {
-            ((PanelGui) mc.currentScreen).requestToggleClose();
-            if (config.isDebugLoggingEnabled()) {
-                LOGGER.info("GhostBridgeCoach panel toggled: close_requested");
-            }
-            return;
-        } else if (mc.currentScreen == null) {
+    private void openOneConfig() {
+        GhostBridgeCoach mod = GhostBridgeCoach.getInstance();
+        if (mod != null && mc.currentScreen == null) {
             config.dismissFirstRunHint();
-            mc.displayGuiScreen(new PanelGui(engine, recorder, devRecorder, config, keybinds));
-            if (config.isDebugLoggingEnabled()) {
-                LOGGER.info("GhostBridgeCoach panel toggled: opened");
-            }
+            LOGGER.info("[BridgeLab] Opening BridgeLab config UI");
+            mod.openOneConfigGui();
         }
     }
 
@@ -222,6 +220,10 @@ public class ModEventHandler {
         if (action == null) {
             return;
         }
+        if (config.isMultiplayerSafeMode()) {
+            showKeybindStatus("Disabled in Server Safe Mode");
+            return;
+        }
         PracticeHelper.Result result;
         switch (action) {
             case MARK_START:
@@ -236,40 +238,47 @@ public class ModEventHandler {
             default:
                 return;
         }
-        practiceHelper.showResult(result);
+        if ((action == ModConfig.CoreActionKeybind.RETURN_TO_START
+            || action == ModConfig.CoreActionKeybind.RESET_DRILL)
+            && result != null && result.success) {
+            practiceHelper.showReturnResult(result, recorder);
+        } else {
+            practiceHelper.showResult(result);
+        }
     }
 
     private void renderDevOverlay() {
         if (!config.isDeveloperModeEnabled() || !config.isDevOverlayEnabled() || mc.fontRendererObj == null) {
             return;
         }
-        if (mc.currentScreen instanceof PanelGui) {
-            return;
-        }
 
         UiTheme theme = UiTheme.resolve(config.getTheme());
         DebugSnapshot snapshot = engine.getLastDebugSnapshot();
         String[] lines = buildDevOverlayLines(snapshot);
-        int padding = 6;
+        int padding = 9;
+        int headerHeight = 24;
         int lineHeight = mc.fontRendererObj.FONT_HEIGHT + 2;
         int rawWidth = 0;
         for (String line : lines) {
             rawWidth = Math.max(rawWidth, mc.fontRendererObj.getStringWidth(line));
         }
-        int rawHeight = lines.length * lineHeight + padding * 2 - 2;
+        rawWidth = Math.max(230, rawWidth + padding * 2);
+        int rawHeight = headerHeight + lines.length * lineHeight + padding * 2;
         LiveHudRenderer.HudBounds bounds = getDevOverlayBounds();
         float overlayScale = LiveHudRenderer.getDevOverlayRenderScale(mc, config);
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(bounds.x, bounds.y, 0.0F);
         GlStateManager.scale(overlayScale, overlayScale, 1.0F);
-        Gui.drawRect(0, 0, rawWidth + padding * 2, rawHeight, theme.cardFill);
-        Gui.drawRect(0, 0, rawWidth + padding * 2, 1, theme.cardBorder);
-        Gui.drawRect(0, rawHeight - 1, rawWidth + padding * 2, rawHeight, theme.cardBorder);
-        Gui.drawRect(0, 0, 1, rawHeight, theme.cardBorder);
-        Gui.drawRect(rawWidth + padding * 2 - 1, 0, rawWidth + padding * 2, rawHeight, theme.cardBorder);
+        UiDraw.drawShadow(theme, 0, 0, rawWidth, rawHeight, 10);
+        UiDraw.drawPaneSurface(theme, 0, 0, rawWidth, rawHeight, 10);
+        UiDraw.drawRoundedRect(9, 9, 4, 14, 2, theme.accentStrong);
+        mc.fontRendererObj.drawString("BridgeLab Dev", 18, 10, theme.text);
+        mc.fontRendererObj.drawString("classifier", rawWidth - mc.fontRendererObj.getStringWidth("classifier") - 10,
+            10, theme.muted);
         for (int index = 0; index < lines.length; index++) {
-            mc.fontRendererObj.drawString(lines[index], padding, padding + index * lineHeight, theme.text);
+            mc.fontRendererObj.drawString(lines[index], padding, padding + headerHeight + index * lineHeight,
+                index == 0 ? theme.subtle : theme.text);
         }
         GlStateManager.popMatrix();
     }
@@ -286,10 +295,11 @@ public class ModEventHandler {
             boxWidth = Math.max(boxWidth, mc.fontRendererObj.getStringWidth(line));
         }
 
-        int padding = 6;
+        int padding = 9;
+        int headerHeight = 24;
         int lineHeight = mc.fontRendererObj.FONT_HEIGHT + 2;
-        int rawHeight = lines.length * lineHeight + padding * 2 - 2;
-        int rawWidth = boxWidth + padding * 2;
+        int rawHeight = headerHeight + lines.length * lineHeight + padding * 2;
+        int rawWidth = Math.max(230, boxWidth + padding * 2);
         float overlayScale = LiveHudRenderer.getDevOverlayRenderScale(mc, config);
         ScaledResolution resolution = new ScaledResolution(mc);
         int screenWidth = resolution.getScaledWidth();
@@ -305,19 +315,26 @@ public class ModEventHandler {
     }
 
     private String[] buildDevOverlayLines(DebugSnapshot snapshot) {
+        if (snapshot == null) {
+            return new String[] {
+                "Visible " + DetectionEngine.getStateDisplayName(engine.getState()),
+                "Classifier waiting",
+                "No debug snapshot yet"
+            };
+        }
         return new String[] {
-            "Visible:" + DetectionEngine.getStateDisplayName(engine.getState()) + " Classifier:" + DetectionEngine.getModeDisplayName(snapshot.state)
-                + " Confidence:" + formatPercent(snapshot.confidence),
-            "Horizontal:" + formatDouble(snapshot.horizontalTrend) + " Vertical:" + formatDouble(snapshot.verticalTrend),
-            "Crouch:" + formatState(snapshot.crouchActive) + " Jump:" + formatState(snapshot.jumpActive) + " Use:" + formatState(snapshot.useItemActive),
-            "Move F/B/L/R:" + formatState(snapshot.forwardActive) + "/" + formatState(snapshot.backActive)
+            "Visible " + DetectionEngine.getStateDisplayName(engine.getState()) + " | Classifier " + DetectionEngine.getModeDisplayName(snapshot.state)
+                + " | " + formatPercent(snapshot.confidence),
+            "Horizontal " + formatDouble(snapshot.horizontalTrend) + " | Vertical " + formatDouble(snapshot.verticalTrend),
+            "Crouch " + formatState(snapshot.crouchActive) + " | Jump " + formatState(snapshot.jumpActive) + " | Use " + formatState(snapshot.useItemActive),
+            "Move F/B/L/R " + formatState(snapshot.forwardActive) + "/" + formatState(snapshot.backActive)
                 + "/" + formatState(snapshot.leftActive) + "/" + formatState(snapshot.rightActive),
-            "CrouchWin:" + formatPercent(snapshot.crouchRatio) + " Rhythm:" + formatPercent(snapshot.crouchRhythmConsistency),
-            "UseRhythm:" + formatPercent(snapshot.useRhythmConsistency) + " JumpWin:" + formatPercent(snapshot.jumpRatio),
-            "Outward:" + formatPercent(snapshot.outwardRatio) + " Stair:" + formatPercent(snapshot.staircaseRatio)
-                + " SameColumn:" + formatPercent(snapshot.sameColumnRatio),
-            "Interval:" + snapshot.intervalMs + "ms",
-            "Why:" + snapshot.reason
+            "Crouch window " + formatPercent(snapshot.crouchRatio) + " | Rhythm " + formatPercent(snapshot.crouchRhythmConsistency),
+            "Use rhythm " + formatPercent(snapshot.useRhythmConsistency) + " | Jump window " + formatPercent(snapshot.jumpRatio),
+            "Outward " + formatPercent(snapshot.outwardRatio) + " | Stair " + formatPercent(snapshot.staircaseRatio)
+                + " | Same column " + formatPercent(snapshot.sameColumnRatio),
+            "Interval " + snapshot.intervalMs + "ms",
+            "Why " + snapshot.reason
         };
     }
 
@@ -375,11 +392,8 @@ public class ModEventHandler {
             ? "Live session cleared while no world is active. Saved sessions are unchanged."
             : "Live session cleared after switching worlds. Saved sessions are unchanged.");
         devRecorder.setSessionContextName("");
-        if (mc.currentScreen instanceof PanelGui) {
-            ((PanelGui) mc.currentScreen).onWorldContextChanged();
-        }
         if (config.isDebugLoggingEnabled() && !previousWorldKey.equals(nextWorldKey)) {
-            LOGGER.info("GhostBridgeCoach world context changed: {} -> {}", previousWorldKey, nextWorldKey);
+            LOGGER.info("BridgeLab world context changed: {} -> {}", previousWorldKey, nextWorldKey);
         }
     }
 

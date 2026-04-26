@@ -5,93 +5,69 @@ package cxwb.ghostbridgecoach.client.ui;
  */
 public final class UiTheme {
 
-    public static final int DEFAULT_PANEL_WIDTH = 720;
-    public static final int DEFAULT_PANEL_HEIGHT = 520;
-    public static final int MIN_PANEL_WIDTH = 620;
-    public static final int MIN_PANEL_HEIGHT = 400;
-    public static final int SECTION_GAP = 10;
+    public static final int DEFAULT_PANEL_WIDTH = 1044;
+    public static final int DEFAULT_PANEL_HEIGHT = 525;
+    public static final int MIN_PANEL_WIDTH = 900;
+    public static final int MIN_PANEL_HEIGHT = 452;
+    public static final int SECTION_GAP = 19;
     public static final int PADDING = 16;
-    public static final int PANEL_RADIUS = 12;
-    public static final int CARD_RADIUS = 8;
+    public static final int PANEL_RADIUS = 16;
+    public static final int CARD_RADIUS = 12;
+    public static final int NAV_RADIUS = 7;
+    public static final int CONTROL_RADIUS = 6;
 
-    private static final UiTheme GLASS = new UiTheme(
-        Theme.GLASS,
+    private static final UiTheme DARK = new UiTheme(
+        Theme.DARK,
         true,
-        0xB00F172A,
-        0xF20F172A,
-        0x33000000,
-        0x33FFFFFF,
-        0x14FFFFFF,
-        0x00FFFFFF,
-        0xF01E293B,
-        0x22FFFFFF,
-        0x10FFFFFF,
-        0x00FFFFFF,
-        0x661E293B,
-        0xAA334155,
-        0xC022C55E,
-        0xFF22C55E,
-        0xFFFFFFFF,
-        0xFFCBD5E1,
-        0xFF94A3B8,
-        0xFF22C55E,
-        0xFFFF756A,
-        0xFFFFC066,
-        0xFF86EFAC,
-        0x451E293B,
-        0xFF22C55E,
-        0x331E293B,
-        0x4A334155,
-        0x3322C55E,
+        0xAE06090F,
+        0xF411171C,
+        0x54000000,
         0x26FFFFFF,
-        0x18000000,
-        0x28000000,
-        0x08FFFFFF,
-        0x1CFFFFFF,
-        0x3322C55E,
-        0xE00F172A,
-        0x6634D399,
-        0x321E293B
-    );
-
-    private static final UiTheme MINECRAFT = new UiTheme(
-        Theme.MINECRAFT,
-        false,
-        0xAA0F172A,
-        0xE40F172A,
-        0xFF050505,
-        0xFF555555,
-        0x44101010,
-        0x00101010,
-        0xEE1E293B,
-        0xFF334155,
-        0x442A2A2A,
-        0x00101010,
-        0xFF0F172A,
-        0xFF1E293B,
-        0xFF22C55E,
+        0x18FFFFFF,
+        0x00000000,
+        0xE6151C22,
+        0x1EFFFFFF,
+        0xF411171C,
+        0x1AFFFFFF,
+        0xF01A2229,
+        0x22FFFFFF,
+        0xEF1A2229,
+        0x22FFFFFF,
+        0x59232D32,
+        0x1AFFFFFF,
+        0x14FFFFFF,
+        0x00000000,
+        0x77232D32,
+        0x26FFFFFF,
+        0x10FFFFFF,
+        0x001E293B,
+        0xB2232D32,
+        0xCC2A353D,
+        0x2C22C55E,
+        0x16FFFFFF,
+        0xD822C55E,
         0xFF22C55E,
         0xFFFFFFFF,
-        0xFFCBD5E1,
+        0xFFF8FAFC,
         0xFF94A3B8,
         0xFF22C55E,
-        0xFFFF6558,
-        0xFFFFB03D,
+        0xFFEF4444,
+        0xFFF59E0B,
         0xFF86EFAC,
-        0xFF111827,
+        0x66334155,
         0xFF22C55E,
-        0xFF1E293B,
-        0xFF334155,
-        0xFF22C55E,
+        0x14232D32,
+        0x901A2229,
+        0xB022C55E,
+        0x1B0F172A,
         0xFF64748B,
-        0x34000000,
-        0x52000000,
+        0x1E000000,
+        0x38000000,
         0x00000000,
-        0x00000000,
-        0x99334155,
-        0xEE0F172A,
-        0xFF334155,
-        0xFF1E293B
+        0xED1A2229,
+        0x22FFFFFF,
+        0xFF11171C,
+        0xFF182128
     );
 
     public final Theme theme;
@@ -102,12 +78,26 @@ public final class UiTheme {
     public final int panelBorder;
     public final int panelHighlightStart;
     public final int panelHighlightEnd;
+    public final int sidebarFill;
+    public final int sidebarBorder;
+    public final int pageFill;
+    public final int pageBorder;
+    public final int controlFill;
+    public final int controlBorder;
+    public final int fieldFill;
+    public final int fieldBorder;
+    public final int paneFill;
+    public final int paneBorder;
+    public final int paneHighlightStart;
+    public final int paneHighlightEnd;
     public final int cardFill;
     public final int cardBorder;
     public final int cardHighlightStart;
     public final int cardHighlightEnd;
     public final int pill;
     public final int pillHover;
+    public final int accentSoft;
+    public final int separator;
     public final int accentFill;
     public final int accentStrong;
     public final int text;
@@ -133,9 +123,12 @@ public final class UiTheme {
     public final int graphInset;
 
     private UiTheme(Theme theme, boolean glass, int overlay, int panelFill, int panelShadow,
-                    int panelBorder, int panelHighlightStart, int panelHighlightEnd, int cardFill,
-                    int cardBorder, int cardHighlightStart, int cardHighlightEnd, int pill,
-                    int pillHover, int accentFill, int accentStrong, int text, int subtle,
+                    int panelBorder, int panelHighlightStart, int panelHighlightEnd,
+                    int sidebarFill, int sidebarBorder, int pageFill, int pageBorder,
+                    int controlFill, int controlBorder, int fieldFill, int fieldBorder, int cardFill,
+                    int cardBorder, int cardHighlightStart, int cardHighlightEnd, int paneFill,
+                    int paneBorder, int paneHighlightStart, int paneHighlightEnd, int pill,
+                    int pillHover, int accentSoft, int separator, int accentFill, int accentStrong, int text, int subtle,
                     int muted, int success, int error, int warning, int hold, int toggleOff,
                     int toggleOn, int tabIdle, int tabHover, int tabActive, int scrollTrack,
                     int scrollThumb, int shadowSoft, int shadowHard, int noiseColor,
@@ -148,12 +141,26 @@ public final class UiTheme {
         this.panelBorder = panelBorder;
         this.panelHighlightStart = panelHighlightStart;
         this.panelHighlightEnd = panelHighlightEnd;
+        this.sidebarFill = sidebarFill;
+        this.sidebarBorder = sidebarBorder;
+        this.pageFill = pageFill;
+        this.pageBorder = pageBorder;
+        this.controlFill = controlFill;
+        this.controlBorder = controlBorder;
+        this.fieldFill = fieldFill;
+        this.fieldBorder = fieldBorder;
+        this.paneFill = paneFill;
+        this.paneBorder = paneBorder;
+        this.paneHighlightStart = paneHighlightStart;
+        this.paneHighlightEnd = paneHighlightEnd;
         this.cardFill = cardFill;
         this.cardBorder = cardBorder;
         this.cardHighlightStart = cardHighlightStart;
         this.cardHighlightEnd = cardHighlightEnd;
         this.pill = pill;
         this.pillHover = pillHover;
+        this.accentSoft = accentSoft;
+        this.separator = separator;
         this.accentFill = accentFill;
         this.accentStrong = accentStrong;
         this.text = text;
@@ -180,6 +187,6 @@ public final class UiTheme {
     }
 
     public static UiTheme resolve(Theme theme) {
-        return theme == Theme.MINECRAFT ? MINECRAFT : GLASS;
+        return DARK;
     }
 }

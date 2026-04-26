@@ -1,13 +1,17 @@
 package cxwb.ghostbridgecoach.client;
 
+import cxwb.ghostbridgecoach.client.config.BridgeLabOneConfig;
+import cxwb.ghostbridgecoach.GhostBridgeCoach;
 import cxwb.ghostbridgecoach.client.ui.UiDraw;
 import cxwb.ghostbridgecoach.client.ui.UiTheme;
 import cxwb.ghostbridgecoach.config.ModConfig;
 import cxwb.ghostbridgecoach.features.DetectionEngine;
 import cxwb.ghostbridgecoach.features.DetectionEngine.BridgingState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.input.Keyboard;
 
 import java.util.List;
@@ -21,6 +25,9 @@ public class LiveHudRenderer {
     private static final int HUD_MARGIN = 10;
     private static final int HUD_MIN_WIDTH = 182;
     private static final int HUD_MAX_HINT_LINES = 2;
+    private static final ResourceLocation BRAND_LOGO =
+        new ResourceLocation(GhostBridgeCoach.MODID, "textures/gui/bl_logo.png");
+    private static final int BRAND_LOGO_TEXTURE_SIZE = 2048;
 
     public static final class HudBounds {
         public final int x;
@@ -74,10 +81,16 @@ public class LiveHudRenderer {
     }
 
     public void render() {
+        if (BridgeLabOneConfig.isRealOneConfigActive()) {
+            return;
+        }
         if (mc.gameSettings.hideGUI || mc.thePlayer == null) {
             return;
         }
         if (mc.currentScreen instanceof PanelGui) {
+            return;
+        }
+        if (BridgeLabOneConfig.isOneConfigHudActive()) {
             return;
         }
 
@@ -97,18 +110,24 @@ public class LiveHudRenderer {
         GlStateManager.translate(layout.x, layout.y, 0.0F);
         GlStateManager.scale(hudScale, hudScale, 1.0F);
 
-        UiDraw.drawPanelSurface(theme, 0, 0, layout.rawWidth, layout.rawHeight, 9);
-        UiDraw.drawRoundedRect(8, 7, 5, 13, 2, theme.accentStrong);
-        mc.fontRendererObj.drawString("BridgeLab", padding + 8, 8, theme.text);
-        UiDraw.drawRoundedRect(layout.rawWidth - 62, 8, 52, 12, 6, UiDraw.withAlpha(getStateColor(theme, state), 68));
-        mc.fontRendererObj.drawString(layout.stateText, layout.rawWidth - 58, 10, getStateColor(theme, state));
-        mc.fontRendererObj.drawString(layout.rateText, padding, 25, theme.text);
+        UiDraw.drawPaneSurface(theme, 0, 0, layout.rawWidth, layout.rawHeight, 11);
+        UiDraw.drawBorderedRoundedRect(8, 7, 20, 20, 8, UiDraw.withAlpha(theme.paneFill, 220), theme.paneBorder);
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GlStateManager.enableBlend();
+        mc.getTextureManager().bindTexture(BRAND_LOGO);
+        Gui.drawScaledCustomSizeModalRect(10, 9, 0.0F, 0.0F, BRAND_LOGO_TEXTURE_SIZE, BRAND_LOGO_TEXTURE_SIZE,
+            16, 16, BRAND_LOGO_TEXTURE_SIZE, BRAND_LOGO_TEXTURE_SIZE);
+        mc.fontRendererObj.drawString("BridgeLab", 34, 10, theme.text);
+        UiDraw.drawBorderedRoundedRect(layout.rawWidth - 70, 8, 60, 14, 7, UiDraw.withAlpha(getStateColor(theme, state), 46),
+            UiDraw.withAlpha(getStateColor(theme, state), 90));
+        mc.fontRendererObj.drawString(layout.stateText, layout.rawWidth - 66, 11, getStateColor(theme, state));
+        mc.fontRendererObj.drawString(layout.rateText, padding, 30, theme.text);
         if (layout.confidenceText != null) {
             mc.fontRendererObj.drawString(layout.confidenceText,
-                layout.rawWidth - mc.fontRendererObj.getStringWidth(layout.confidenceText) - 10, 25, theme.subtle);
+                layout.rawWidth - mc.fontRendererObj.getStringWidth(layout.confidenceText) - 10, 30, theme.subtle);
         }
         for (int index = 0; index < layout.hintLines.size(); index++) {
-            mc.fontRendererObj.drawString(layout.hintLines.get(index), padding, 40 + index * 10, theme.muted);
+            mc.fontRendererObj.drawString(layout.hintLines.get(index), padding, 45 + index * 10, theme.muted);
         }
 
         GlStateManager.popMatrix();
@@ -129,9 +148,8 @@ public class LiveHudRenderer {
         GlStateManager.pushMatrix();
         GlStateManager.translate(hintX, hintY, 0.0F);
         GlStateManager.scale(hintScale, hintScale, 1.0F);
-        UiDraw.drawShadow(theme, 0, 0, hintWidth, 18, 7);
-        UiDraw.drawRoundedRect(0, 0, hintWidth, 18, 7, theme.hintFill);
-        UiDraw.drawRectOutline(1, 1, hintWidth - 2, 16, 1, theme.hintBorder);
+        UiDraw.drawShadow(theme, 0, 0, hintWidth, 18, 8);
+        UiDraw.drawBorderedRoundedRect(0, 0, hintWidth, 18, 8, theme.hintFill, theme.hintBorder);
         mc.fontRendererObj.drawString(text, 7, 6, theme.text);
         GlStateManager.popMatrix();
     }
@@ -212,7 +230,7 @@ public class LiveHudRenderer {
                 Math.max(mc.fontRendererObj.getStringWidth(rateText),
                     getLongestLineWidth(hintLines)) + padding * 2));
         rawWidth = Math.min(availableRawWidth, rawWidth);
-        int rawHeight = 44 + hintLines.size() * 10;
+        int rawHeight = 48 + hintLines.size() * 10;
         int scaledWidth = Math.round(rawWidth * hudScale);
         int scaledHeight = Math.round(rawHeight * hudScale);
         int x = clamp(scaleBaseUiCoordinate(mc, config.getHudX()), hudMargin,

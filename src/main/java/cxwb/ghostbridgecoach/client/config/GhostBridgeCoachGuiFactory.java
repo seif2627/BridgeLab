@@ -10,7 +10,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
 /**
- * Forge 1.8.9 Mods-menu entry point for the Ghost Bridge Coach config screen.
+ * Forge 1.8.9 Mods-menu entry point for the BridgeLab config screen.
  */
 @SideOnly(Side.CLIENT)
 public class GhostBridgeCoachGuiFactory implements IModGuiFactory {

@@ -18,6 +18,9 @@ import java.util.Locale;
  */
 public class PracticeHelper {
 
+    private static final int START_AREA_CLEAR_RADIUS = 3;
+    private static final int START_AREA_CLEAR_HEIGHT = 3;
+
     private final Minecraft mc;
     private final ModConfig config;
     private final DetectionEngine engine;
@@ -47,7 +50,7 @@ public class PracticeHelper {
         execute(commandManager, server, "gamerule doDaylightCycle false");
         execute(commandManager, server, "gamerule doMobSpawning false");
         execute(commandManager, server, "gamerule keepInventory true");
-        execute(commandManager, server, String.format(Locale.US, "spawnpoint %s %.0f %.0f %.0f",
+        executeQuietly(server, String.format(Locale.US, "spawnpoint %s %.0f %.0f %.0f",
             playerName,
             Math.floor(mc.thePlayer.posX),
             Math.floor(mc.thePlayer.posY),
@@ -63,11 +66,8 @@ public class PracticeHelper {
         }
 
         ICommandManager commandManager = server.getCommandManager();
-        String playerName = mc.thePlayer.getName();
-        execute(commandManager, server, "give " + playerName + " minecraft:wool 64 0");
-        execute(commandManager, server, "give " + playerName + " minecraft:wool 64 0");
-        execute(commandManager, server, "give " + playerName + " minecraft:wool 64 0");
-        return Result.success("Gave 3 stacks of wool blocks for practice.");
+        fillInventoryWithBlocks(commandManager, server, mc.thePlayer.getName());
+        return Result.success("Filled the hotbar and inventory with bridge blocks.");
     }
 
     public Result setTimeDay() {
@@ -134,12 +134,13 @@ public class PracticeHelper {
             mc.thePlayer.posZ,
             mc.thePlayer.rotationYaw,
             mc.thePlayer.rotationPitch);
+        clearedBlocks += clearStartAreaBlocks(server);
         if (engine != null) {
             engine.onMarkedStartPointChanged();
         }
         updateSpawnToMarkedStart();
         return Result.success(clearedBlocks > 0
-            ? "Marked the practice start point, updated respawn, and cleared " + clearedBlocks + " tracked drill blocks."
+            ? "Marked the practice start point, updated respawn, and cleared " + clearedBlocks + " nearby drill blocks."
             : "Marked the current location as the practice start point and updated the practice respawn point.");
     }
 
@@ -208,11 +209,9 @@ public class PracticeHelper {
             config.getMarkedStartZ(),
             config.getMarkedStartYaw(),
             config.getMarkedStartPitch());
-        execute(server.getCommandManager(), server, command);
+        executeQuietly(server, command);
         updateSpawnToMarkedStart();
-        return Result.success(automatic
-            ? "Auto returned to the marked practice start point."
-            : "Returned to the marked practice start point.");
+        return Result.success("Returned to start.");
     }
 
     public Result clearMarkedStartPoint() {
@@ -232,12 +231,55 @@ public class PracticeHelper {
             return;
         }
 
+        showBridgeLabMessage(result.message);
+    }
+
+    public void showReturnResult(Result result, SessionRecorder recorder) {
+        if (result == null || !result.success) {
+            showResult(result);
+            return;
+        }
+        showReturnedToStart(recorder);
+    }
+
+    public void showReturnedToStart(SessionRecorder recorder) {
+        String averageLine = buildAverageSpeedLine(recorder);
         if (mc.ingameGUI != null) {
-            mc.ingameGUI.setRecordPlaying(result.message, false);
+            mc.ingameGUI.setRecordPlaying(
+                averageLine == null ? "Returned to start." : "Returned to start. " + averageLine,
+                false);
         }
         if (mc.thePlayer != null) {
-            mc.thePlayer.addChatMessage(new ChatComponentText("[Ghost Bridge Coach] " + result.message));
+            mc.thePlayer.addChatMessage(new ChatComponentText("[BridgeLab] Returned to start."));
+            if (averageLine != null) {
+                mc.thePlayer.addChatMessage(new ChatComponentText(averageLine));
+            }
         }
+    }
+
+    private void showBridgeLabMessage(String message) {
+        if (message == null || message.trim().isEmpty()) {
+            return;
+        }
+
+        if (mc.ingameGUI != null) {
+            mc.ingameGUI.setRecordPlaying(message, false);
+        }
+        if (mc.thePlayer != null) {
+            mc.thePlayer.addChatMessage(new ChatComponentText("[BridgeLab] " + message));
+        }
+    }
+
+    private String buildAverageSpeedLine(SessionRecorder recorder) {
+        if (recorder == null || !recorder.hasData()) {
+            return null;
+        }
+        SessionRecorder.ReviewStats stats = recorder.getReviewStats();
+        if (stats == null || !stats.hasData() || stats.averagePlacementsPerSecond <= 0.0D) {
+            return null;
+        }
+        return String.format(Locale.US, "Average speed: %.2f placements/s",
+            Double.valueOf(stats.averagePlacementsPerSecond));
     }
 
     private IntegratedServer getIntegratedServer() {
@@ -251,6 +293,66 @@ public class PracticeHelper {
         if (commandManager != null) {
             commandManager.executeCommand(server, command);
         }
+    }
+
+    private void executeQuietly(IntegratedServer server, String command) {
+        if (server == null) {
+            return;
+        }
+        WorldServer worldServer = getActiveWorldServer(server);
+        if (worldServer == null) {
+            execute(server.getCommandManager(), server, command);
+            return;
+        }
+
+        boolean hadRule = worldServer.getGameRules().hasRule("sendCommandFeedback");
+        String previousFeedback = hadRule ? worldServer.getGameRules().getString("sendCommandFeedback") : "true";
+        try {
+            worldServer.getGameRules().setOrCreateGameRule("sendCommandFeedback", "false");
+            execute(server.getCommandManager(), server, command);
+        } finally {
+            worldServer.getGameRules().setOrCreateGameRule("sendCommandFeedback", previousFeedback);
+        }
+    }
+
+    private void fillInventoryWithBlocks(ICommandManager commandManager, IntegratedServer server, String playerName) {
+        for (int slot = 0; slot < 9; slot++) {
+            execute(commandManager, server,
+                "replaceitem entity " + playerName + " slot.hotbar." + slot + " minecraft:wool 64 0");
+        }
+        for (int slot = 0; slot < 27; slot++) {
+            execute(commandManager, server,
+                "replaceitem entity " + playerName + " slot.inventory." + slot + " minecraft:wool 64 0");
+        }
+    }
+
+    private int clearStartAreaBlocks(IntegratedServer server) {
+        if (server == null || mc.theWorld == null || !config.hasMarkedStartPoint()) {
+            return 0;
+        }
+
+        WorldServer worldServer = server.worldServerForDimension(mc.theWorld.provider.getDimensionId());
+        if (worldServer == null) {
+            return 0;
+        }
+
+        int centerX = (int) Math.floor(config.getMarkedStartX());
+        int startY = (int) Math.floor(config.getMarkedStartY());
+        int centerZ = (int) Math.floor(config.getMarkedStartZ());
+        int clearedBlocks = 0;
+        for (int x = centerX - START_AREA_CLEAR_RADIUS; x <= centerX + START_AREA_CLEAR_RADIUS; x++) {
+            for (int y = startY; y <= startY + START_AREA_CLEAR_HEIGHT; y++) {
+                for (int z = centerZ - START_AREA_CLEAR_RADIUS; z <= centerZ + START_AREA_CLEAR_RADIUS; z++) {
+                    BlockPos blockPos = new BlockPos(x, y, z);
+                    if (!worldServer.isAirBlock(blockPos)) {
+                        worldServer.setBlockToAir(blockPos);
+                        worldServer.markBlockForUpdate(blockPos);
+                        clearedBlocks++;
+                    }
+                }
+            }
+        }
+        return clearedBlocks;
     }
 
     private int clearTrackedGuidedPracticeBlocks(IntegratedServer server) {
@@ -304,7 +406,18 @@ public class PracticeHelper {
             Math.floor(config.getMarkedStartX()),
             Math.floor(config.getMarkedStartY()),
             Math.floor(config.getMarkedStartZ()));
-        execute(server.getCommandManager(), server, command);
+        executeQuietly(server, command);
+    }
+
+    private WorldServer getActiveWorldServer(IntegratedServer server) {
+        if (server == null || mc.theWorld == null) {
+            return null;
+        }
+        try {
+            return server.worldServerForDimension(mc.theWorld.provider.getDimensionId());
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private String resolveWorldKey() {

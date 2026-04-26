@@ -10,11 +10,12 @@ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import org.lwjgl.opengl.GL11;
 
 /**
- * UI drawing utilities for Ghost Bridge Coach.
+ * UI drawing utilities for BridgeLab.
  */
 public final class UiDraw {
 
     private static final int CIRCLE_SEGMENTS = 28;
+    private static final int GLOW_SEGMENTS = 36;
 
     private UiDraw() {
     }
@@ -57,6 +58,24 @@ public final class UiDraw {
         drawCircle(x + width - limitedRadius, y + height - limitedRadius, limitedRadius, color);
     }
 
+    public static void drawBorderedRoundedRect(int x, int y, int width, int height, int radius, int fillColor, int borderColor) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        if ((borderColor >>> 24) != 0) {
+            drawRoundedRect(x, y, width, height, radius, borderColor);
+            if (width > 2 && height > 2) {
+                drawRoundedRect(x + 1, y + 1, width - 2, height - 2, Math.max(0, radius - 1), fillColor);
+            }
+            return;
+        }
+        drawRoundedRect(x, y, width, height, radius, fillColor);
+    }
+
+    public static void drawRoundedOutline(int x, int y, int width, int height, int radius, int borderColor) {
+        drawBorderedRoundedRect(x, y, width, height, radius, 0x00000000, borderColor);
+    }
+
     public static void drawCircle(int centerX, int centerY, int radius, int color) {
         if (radius <= 0) {
             return;
@@ -85,36 +104,126 @@ public final class UiDraw {
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
+    public static void drawRadialGlow(int centerX, int centerY, int radius, int color) {
+        if (radius <= 0 || (color >>> 24) == 0) {
+            return;
+        }
+
+        float alpha = (float) (color >> 24 & 255) / 255.0F;
+        float red = (float) (color >> 16 & 255) / 255.0F;
+        float green = (float) (color >> 8 & 255) / 255.0F;
+        float blue = (float) (color & 255) / 255.0F;
+
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+        GL11.glColor4f(red, green, blue, alpha);
+        GL11.glVertex2f(centerX, centerY);
+
+        for (int index = 0; index <= GLOW_SEGMENTS; index++) {
+            double angle = Math.PI * 2.0D * index / GLOW_SEGMENTS;
+            GL11.glColor4f(red, green, blue, 0.0F);
+            GL11.glVertex2d(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
+        }
+
+        GL11.glEnd();
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
     public static void drawShadow(UiTheme theme, int x, int y, int width, int height, int radius) {
-        drawRoundedRect(x - 3, y + 7, width + 6, height + 8, radius + 3, theme.shadowSoft);
-        drawRoundedRect(x - 1, y + 3, width + 2, height + 4, radius + 1, theme.shadowHard);
-        drawRoundedRect(x, y + 1, width, height + 1, radius, theme.panelShadow);
+        drawRoundedRect(x - 10, y + 14, width + 20, height + 24, radius + 8, theme.shadowSoft);
+        drawRoundedRect(x - 4, y + 8, width + 8, height + 12, radius + 4, theme.shadowHard);
+        drawRoundedRect(x, y + 3, width, height + 4, radius + 1, theme.panelShadow);
     }
 
     public static void drawPanelSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
         drawShadow(theme, x, y, width, height, radius);
-        drawRoundedRect(x, y, width, height, radius, theme.panelFill);
-        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(56, height - 2), theme.panelHighlightStart, theme.panelHighlightEnd);
-        drawInnerBorder(x, y, width, height, radius, theme.panelBorder);
-        if (theme.glass) {
-            drawNoiseOverlay(x + 2, y + 2, width - 4, height - 4, theme.noiseColor, 8, 9);
-        }
+        drawBorderedRoundedRect(x, y, width, height, radius, theme.panelFill, theme.panelBorder);
+        drawRadialGlow(x + 172, y - 12, Math.min(280, Math.max(156, width / 2)), withAlpha(theme.accentSoft, 66));
+        drawRadialGlow(x + width - 154, y + 46, Math.min(248, Math.max(140, width / 3)), withAlpha(theme.text, 10));
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(58, height - 2), theme.panelHighlightStart, theme.panelHighlightEnd);
+        drawRoundedRect(x + 1, y + 1, width - 2, 1, radius, withAlpha(theme.separator, 56));
+    }
+
+    private static void drawLeftFlattenedRoundedRect(int x, int y, int width, int height, int radius, int color) {
+        drawRoundedRect(x, y, width, height, radius, color);
+        drawRect(x + Math.max(0, width - radius), y, radius, height, color);
+    }
+
+    private static void drawRightFlattenedRoundedRect(int x, int y, int width, int height, int radius, int color) {
+        drawRoundedRect(x, y, width, height, radius, color);
+        drawRect(x, y, radius, height, color);
+    }
+
+    public static void drawSidebarSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
+        drawLeftFlattenedRoundedRect(x, y, width, height, radius, theme.sidebarFill);
+        drawVerticalGradient(x, y, Math.min(width, 92), height, theme.panelHighlightStart, theme.panelHighlightEnd);
+        drawRadialGlow(x + Math.min(118, width / 2), y + 18, Math.min(210, Math.max(116, height / 3)), withAlpha(theme.accentSoft, 28));
+        drawRect(x + width, y + 1, 1, Math.max(1, height - 2), withAlpha(theme.sidebarBorder, 190));
+    }
+
+    public static void drawPageSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
+        drawRightFlattenedRoundedRect(x, y, width, height, radius, theme.pageFill);
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(48, height - 2), theme.panelHighlightStart, theme.panelHighlightEnd);
+        drawRadialGlow(x + 96, y + 2, Math.min(248, Math.max(128, width / 3)), withAlpha(theme.text, 9));
+        drawRect(x, y + 1, 1, Math.max(1, height - 2), withAlpha(theme.pageBorder, 170));
     }
 
     public static void drawCardSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
-        drawRoundedRect(x, y, width, height, radius, theme.cardFill);
-        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(38, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
-        drawInnerBorder(x, y, width, height, radius, theme.cardBorder);
-        if (!theme.glass) {
-            drawRectOutline(x, y, width, height, 1, theme.cardBorder);
-        }
+        drawBorderedRoundedRect(x, y, width, height, radius, theme.cardFill, theme.cardBorder);
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(30, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
+        drawRoundedRect(x + 1, y + 1, width - 2, 1, Math.max(0, radius - 1), withAlpha(theme.separator, 44));
     }
 
     public static void drawSoftCardSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
-        drawRoundedRect(x, y, width, height, radius, theme.cardFill);
-        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(30, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
-        drawRect(x + 1, y + 1, width - 2, 1, theme.cardBorder);
-        drawRect(x + 1, y + height - 2, width - 2, 1, withAlpha(theme.cardBorder, 80));
+        drawBorderedRoundedRect(x, y, width, height, radius, withAlpha(theme.cardFill, 210), withAlpha(theme.cardBorder, 160));
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(22, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
+        drawRoundedRect(x + 1, y + 1, width - 2, 1, Math.max(0, radius - 1), withAlpha(theme.separator, 42));
+    }
+
+    public static void drawPaneSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
+        drawBorderedRoundedRect(x, y, width, height, radius, theme.paneFill, theme.paneBorder);
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(34, height - 2), theme.paneHighlightStart, theme.paneHighlightEnd);
+        drawRoundedRect(x + 1, y + 1, width - 2, 1, Math.max(0, radius - 1), withAlpha(theme.separator, 54));
+    }
+
+    public static void drawSectionSurface(UiTheme theme, int x, int y, int width, int height, int radius) {
+        drawRoundedRect(x, y, width, height, radius, withAlpha(theme.paneFill, 108));
+        drawRoundedRect(x, y, 3, height, Math.min(2, radius), withAlpha(theme.separator, 70));
+        drawRect(x + 12, y + 30, Math.max(1, width - 24), 1, withAlpha(theme.separator, 42));
+    }
+
+    public static void drawControlSurface(UiTheme theme, int x, int y, int width, int height, int radius, boolean hovered) {
+        int fill = hovered ? withAlpha(theme.controlFill, 245) : theme.controlFill;
+        int border = hovered ? withAlpha(theme.text, 32) : theme.controlBorder;
+        drawBorderedRoundedRect(x, y, width, height, radius, fill, border);
+        drawVerticalGradient(x + 1, y + 1, width - 2, Math.min(18, height - 2), theme.cardHighlightStart, theme.cardHighlightEnd);
+    }
+
+    public static void drawFieldSurface(UiTheme theme, int x, int y, int width, int height, int radius, boolean focused, boolean hovered) {
+        int fill = hovered ? withAlpha(theme.fieldFill, 245) : theme.fieldFill;
+        int border = focused ? withAlpha(theme.accentStrong, 190) : hovered ? withAlpha(theme.text, 34) : theme.fieldBorder;
+        drawBorderedRoundedRect(x, y, width, height, radius, fill, border);
+        drawRoundedRect(x + 1, y + 1, width - 2, 1, Math.max(0, radius - 1), withAlpha(theme.separator, 38));
+    }
+
+    public static void drawChipSurface(UiTheme theme, int x, int y, int width, int height, int radius,
+                                       int fillColor, int borderColor, int glowColor) {
+        drawBorderedRoundedRect(x, y, width, height, radius, fillColor, borderColor);
+        if ((glowColor >>> 24) != 0) {
+            drawRadialGlow(x + width / 2, y + height / 3, Math.max(height + 8, width / 2), glowColor);
+        }
+        drawRoundedRect(x + 1, y + 1, width - 2, 1, Math.max(0, radius - 1), withAlpha(theme.separator, 38));
+    }
+
+    public static void drawDivider(int x, int y, int width, int color) {
+        if (width <= 0) {
+            return;
+        }
+        drawRect(x, y, width, 1, color);
     }
 
     public static void drawVerticalGradient(int x, int y, int width, int height, int startColor, int endColor) {
@@ -181,23 +290,21 @@ public final class UiDraw {
             return;
         }
 
-        int columnGap = 1;
-        int columnWidth = Math.max(tileSize, (width - (values.length - 1) * columnGap) / values.length);
-        int maxTiles = Math.max(1, height / tileSize);
+        int columnGap = 2;
+        int columnWidth = Math.max(Math.max(3, tileSize), (width - (values.length - 1) * columnGap) / values.length);
 
         for (int index = 0; index < values.length; index++) {
             int columnX = x + index * (columnWidth + columnGap);
-            int columnHeight = Math.min(height, maxTiles * tileSize);
-            drawRect(columnX, y, columnWidth, columnHeight, emptyColor);
+            drawRoundedRect(columnX, y, columnWidth, height, Math.min(3, columnWidth / 2), emptyColor);
 
             if (maxValue <= 0 || values[index] <= 0) {
                 continue;
             }
 
             double ratio = Math.min(1.0D, values[index] / (double) maxValue);
-            int fillTiles = Math.max(1, (int) Math.round(ratio * maxTiles));
-            int fillHeight = Math.min(columnHeight, fillTiles * tileSize);
-            drawRect(columnX, y + columnHeight - fillHeight, columnWidth, fillHeight, fillColor);
+            int fillHeight = Math.max(2, Math.min(height, (int) Math.round(ratio * height)));
+            drawRoundedRect(columnX, y + height - fillHeight, columnWidth, fillHeight,
+                Math.min(3, columnWidth / 2), fillColor);
         }
     }
 
@@ -217,28 +324,29 @@ public final class UiDraw {
 
         int[] first = firstValues == null ? new int[length] : firstValues;
         int[] second = secondValues == null ? new int[length] : secondValues;
-        int columnGap = 1;
-        int groupWidth = Math.max(tileSize * 2 + 1, (width - (length - 1) * columnGap) / length);
-        int barWidth = Math.max(tileSize, (groupWidth - 1) / 2);
-        int maxTiles = Math.max(1, height / tileSize);
+        int columnGap = 2;
+        int groupWidth = Math.max(tileSize * 2 + 2, (width - (length - 1) * columnGap) / length);
+        int barWidth = Math.max(Math.max(3, tileSize), (groupWidth - 2) / 2);
 
         for (int index = 0; index < length; index++) {
             int groupX = x + index * (groupWidth + columnGap);
-            int columnHeight = Math.min(height, maxTiles * tileSize);
+            int secondX = groupX + barWidth + 2;
 
-            drawRect(groupX, y, barWidth, columnHeight, emptyColor);
-            drawRect(groupX + barWidth + 1, y, barWidth, columnHeight, emptyColor);
+            drawRoundedRect(groupX, y, barWidth, height, Math.min(3, barWidth / 2), emptyColor);
+            drawRoundedRect(secondX, y, barWidth, height, Math.min(3, barWidth / 2), emptyColor);
 
             if (maxValue > 0 && index < first.length && first[index] > 0) {
-                int fillTiles = Math.max(1, (int) Math.round(Math.min(1.0D, first[index] / (double) maxValue) * maxTiles));
-                int fillHeight = Math.min(columnHeight, fillTiles * tileSize);
-                drawRect(groupX, y + columnHeight - fillHeight, barWidth, fillHeight, firstColor);
+                int fillHeight = Math.max(2, Math.min(height,
+                    (int) Math.round(Math.min(1.0D, first[index] / (double) maxValue) * height)));
+                drawRoundedRect(groupX, y + height - fillHeight, barWidth, fillHeight,
+                    Math.min(3, barWidth / 2), firstColor);
             }
 
             if (maxValue > 0 && index < second.length && second[index] > 0) {
-                int fillTiles = Math.max(1, (int) Math.round(Math.min(1.0D, second[index] / (double) maxValue) * maxTiles));
-                int fillHeight = Math.min(columnHeight, fillTiles * tileSize);
-                drawRect(groupX + barWidth + 1, y + columnHeight - fillHeight, barWidth, fillHeight, secondColor);
+                int fillHeight = Math.max(2, Math.min(height,
+                    (int) Math.round(Math.min(1.0D, second[index] / (double) maxValue) * height)));
+                drawRoundedRect(secondX, y + height - fillHeight, barWidth, fillHeight,
+                    Math.min(3, barWidth / 2), secondColor);
             }
         }
     }

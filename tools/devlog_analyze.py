@@ -250,7 +250,7 @@ def write_bps_timeline(rows, out_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze Ghost Bridge Coach dev recorder JSONL logs.")
+    parser = argparse.ArgumentParser(description="Analyze BridgeLab dev recorder JSONL logs.")
     parser.add_argument("log", help="dev-*.jsonl or dev-*.jsonl.gz")
     parser.add_argument("--out", default="out_devlog", help="output folder")
     args = parser.parse_args()
