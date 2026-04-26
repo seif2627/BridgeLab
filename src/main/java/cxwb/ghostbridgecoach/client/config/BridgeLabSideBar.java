@@ -27,6 +27,7 @@ final class BridgeLabSideBar extends SideBar {
     @SuppressWarnings("unchecked")
     BridgeLabSideBar(OptionPage defaultPage, int selectedPageIndex) {
         super();
+        BridgeLabOneConfig.logComponentBuild("Sidebar");
         this.buttons = (List<BasicButton>) getFieldValue(SideBar.class, this, "buttons");
         this.closeButton = (BasicButton) getFieldValue(SideBar.class, this, "closeButton");
         this.selectedIndex = clampPageIndex(selectedPageIndex);

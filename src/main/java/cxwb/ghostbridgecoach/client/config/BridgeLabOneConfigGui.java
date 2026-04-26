@@ -4,6 +4,7 @@ import cc.polyfrost.oneconfig.config.elements.OptionPage;
 import cc.polyfrost.oneconfig.gui.OneConfigGui;
 import cc.polyfrost.oneconfig.gui.SideBar;
 import cc.polyfrost.oneconfig.gui.pages.Page;
+import cc.polyfrost.oneconfig.utils.InputHandler;
 
 import java.lang.reflect.Field;
 
@@ -24,6 +25,12 @@ final class BridgeLabOneConfigGui extends OneConfigGui {
         patchShell();
         super.initScreen(width, height);
         patchShell();
+    }
+
+    @Override
+    public void draw(long vg, float partialTicks, InputHandler inputHandler) {
+        BridgeLabOneConfig.logRenderFrame();
+        super.draw(vg, partialTicks, inputHandler);
     }
 
     private void patchShell() {

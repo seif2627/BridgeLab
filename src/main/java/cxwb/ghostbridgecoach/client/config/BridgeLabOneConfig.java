@@ -43,7 +43,8 @@ import java.util.Locale;
  */
 public class BridgeLabOneConfig extends Config {
 
-    private static final transient Logger LOGGER = LogManager.getLogger("BridgeLab");
+    private static final transient Logger LOGGER = LogManager.getLogger("LabBridge");
+    static final transient boolean DEBUG_MODE = true;
     private static final transient String ICON_PATH = "/assets/ghostbridgecoach/textures/gui/bl_logo.png";
     private static final transient int ICON_RENDER_SIZE = 56;
     private static final transient String COACH = "Training";
@@ -74,6 +75,7 @@ public class BridgeLabOneConfig extends Config {
     private static transient boolean appearanceRebuildQueued;
     private static transient int pendingAppearancePage = PAGE_BRIDGELAB;
     private static transient long lastAppearanceActionMs;
+    private static transient long lastRenderLogMs;
     @Switch(
         name = "Show BridgeLab HUD",
         description = "Shows or hides the in-game BridgeLab HUD.",
@@ -696,11 +698,13 @@ public class BridgeLabOneConfig extends Config {
         if (rebuildOptions) {
             rebuildBridgeLabOptionTree(theme, accent);
         }
-        Minecraft.getMinecraft().displayGuiScreen(new BridgeLabOneConfigGui(
+        BridgeLabOneConfigGui screen = new BridgeLabOneConfigGui(
             pageForIndex(mod.defaultPage, clampedPage),
             mod.defaultPage,
             clampedPage
-        ));
+        );
+        logUi("Opening config screen \u2192 " + screen.getClass().getSimpleName());
+        Minecraft.getMinecraft().displayGuiScreen(screen);
     }
 
     static void rememberShellPage(int pageIndex) {
@@ -1020,10 +1024,14 @@ public class BridgeLabOneConfig extends Config {
         if (runtimeConfig != null) {
             runtimeConfig.setAccentColor(accent);
         }
+        logTheme("Accent color updated \u2192 " + formatColor(accent));
         scheduleAppearanceRebuild(PAGE_THEMES);
     }
 
     private static void syncAppearanceAndRebuild() {
+        Theme oldTheme = lastAppliedTheme == null ? (runtimeConfig == null ? themeFromIndex(themeMode) : runtimeConfig.getTheme()) : lastAppliedTheme;
+        Theme newTheme = themeFromIndex(themeMode);
+        logTheme("Theme change requested \u2192 " + formatTheme(oldTheme) + " \u2192 " + formatTheme(newTheme));
         scheduleAppearanceRebuild(getRememberedShellPage());
     }
 
@@ -1074,6 +1082,8 @@ public class BridgeLabOneConfig extends Config {
         }
         lastAppliedTheme = effectiveTheme;
         lastAppliedAccent = normalized;
+        logState("Theme state = " + formatTheme(effectiveTheme));
+        logState("Accent state = " + formatColor(normalized));
     }
 
     private static void rebuildAppearancePage(int pageIndex) {
@@ -1086,15 +1096,17 @@ public class BridgeLabOneConfig extends Config {
         setThemeIfChanged(theme);
         setAccentIfChanged(accent);
         rememberShellPage(targetPage);
-        LOGGER.info("Theme changed \u2192 rebuilding UI");
+        logUi("Rebuilding UI screen...");
         refreshingAppearance = true;
         final Minecraft minecraft = Minecraft.getMinecraft();
+        logUi("Destroying old UI instance");
         minecraft.displayGuiScreen(null);
         minecraft.addScheduledTask(new Runnable() {
             @Override
             public void run() {
                 try {
                     if (activeConfig != null) {
+                        logUi("Creating new UI instance");
                         activeConfig.openGuiAtWithAppearance(targetPage, theme, accent, true);
                     }
                 } finally {
@@ -1108,12 +1120,67 @@ public class BridgeLabOneConfig extends Config {
         if (mod == null || mod.defaultPage == null) {
             return;
         }
+        logUi("Building component \u2192 OptionTree");
         BridgeLabUiTheme.apply(theme, accent);
         optionNames.clear();
         mod.defaultPage.categories.clear();
         generateOptionList(this, mod.defaultPage, mod, false);
+        logUi("Building component \u2192 BridgeLab");
+        logUi("Building component \u2192 HUD");
+        logUi("Building component \u2192 Presets");
+        logUi("Building component \u2192 Appearance");
         configureVisibility();
         configureListeners();
+    }
+
+    static void logComponentBuild(String componentName) {
+        logUi("Building component \u2192 " + componentName);
+    }
+
+    static void logRenderFrame() {
+        if (!DEBUG_MODE) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastRenderLogMs >= 1000L) {
+            lastRenderLogMs = now;
+            logRender("Rendering frame \u2192 theme=" + currentThemeName());
+        }
+    }
+
+    private static String currentThemeName() {
+        Theme theme = lastAppliedTheme == null ? themeFromIndex(themeMode) : lastAppliedTheme;
+        return formatTheme(theme);
+    }
+
+    private static void logTheme(String message) {
+        log("THEME", message);
+    }
+
+    private static void logUi(String message) {
+        log("UI", message);
+    }
+
+    private static void logRender(String message) {
+        log("RENDER", message);
+    }
+
+    private static void logState(String message) {
+        log("STATE", message);
+    }
+
+    private static void log(String category, String message) {
+        if (DEBUG_MODE) {
+            LOGGER.info("[" + category + "] " + message);
+        }
+    }
+
+    private static String formatTheme(Theme theme) {
+        return theme == null ? "UNKNOWN" : theme.name();
+    }
+
+    private static String formatColor(int color) {
+        return String.format("#%06X", color & 0x00FFFFFF);
     }
 
     private static void saveHudEditorState(int x, int y) {
