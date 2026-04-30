@@ -1,52 +1,57 @@
-# LabBridge
+# BridgeLab
 
-![LabBridge banner](src/main/resources/assets/ghostbridgecoach/textures/gui/bl_banner.png)
+![BridgeLab banner](src/main/resources/assets/bridgelab/textures/gui/bridgelab_banner.png)
 
 Advanced bridging training + ghost visualization mod for Minecraft 1.8.9.
 
-## Default Keybind
+## Requirements
 
-- `=` opens the BridgeLab UI on first launch by default.
-- Open UI, preset hotkeys, and core action hotkeys can all be changed inside the mod UI.
+- Minecraft 1.8.9
+- Forge 1.8.9 development environment
+- Java 8
 
-## Features
+## Build
 
-- Guided practice for stable bridge coaching
-- Preset system for straight, diagonal, and jump drills
-- Face A / Face B selection for diagonal drills
-- UI editor with move + resize controls for the HUD and dev overlay
-- Server Safe Mode for conservative multiplayer use
-- Session review and saved run comparison tools
+```powershell
+.\gradlew.bat clean build --stacktrace
+```
 
-## Quick Start
+The built jar is generated under `build/libs/`.
 
-1. Mark Start
-2. Choose mode
-3. Start bridging
+## Run In Development
 
-If Server Safe Mode is on, world-helper actions such as Mark Start, Return to Start, and Reset Drill stay disabled until you turn Safe Mode off.
+```powershell
+.\gradlew.bat runClient --rerun-tasks --stacktrace
+```
 
-## Files
+## Main UI
 
-LabBridge stores user data under the normal Minecraft config folder.
+- `Right Shift` opens the BridgeLab UI by default.
+- The Forge Mods menu config screen also opens the BridgeLab UI.
+- Preset hotkeys and core action hotkeys can be changed inside the mod UI.
 
-The technical config namespace remains `ghostbridgecoach` for compatibility with existing installs:
+## What BridgeLab Does
 
-- `config/ghostbridgecoach/settings.properties`
-- `config/ghostbridgecoach/sessions/*.json`
-- `config/ghostbridgecoach/dev/*.json.gz` when developer logging is enabled
+- Provides guided bridge practice for Minecraft 1.8.9.
+- Shows live HUD feedback while practicing.
+- Supports straight, diagonal, and jump drill presets.
+- Includes session review and saved run comparison tools.
+- Provides ghost visualization and conservative Server Safe Mode controls.
 
-In a Forge dev environment that is typically under `run/config/ghostbridgecoach/`.
+## Current Status
 
-## Known Issue Fixes
+BridgeLab is being migrated onto its dedicated BridgeLab UI. The old OneConfig UI code remains in the repository as legacy/reference support while runtime sync and cleanup continue.
 
-- Fixed OneConfig Appearance theme switching by forcing a full BridgeLab UI rebuild after theme or accent changes, preventing cached cards, backgrounds, and controls from keeping stale colors.
+## Development Notes
 
-## Release Notes
-
-- Auto Detect is currently disabled for release builds and is shown as coming soon.
-- Guided mode is the supported live coaching mode.
+- Do not remove the OneConfig dependency yet; some runtime bridge code still references it.
+- The active Java package, modid, resources, and config directory now use `bridgelab`.
+- On first run after the rebrand, BridgeLab copies legacy `ghostbridgecoach` config data into the new `bridgelab` config folder if the new folder does not already exist.
+- User config and session data are stored under the normal Minecraft config folder:
+  - `config/bridgelab/settings.properties`
+  - `config/bridgelab/sessions/*.json`
+  - `config/bridgelab/dev/*.json.gz` when developer logging is enabled
 
 ## Warning
 
-LabBridge is a practice tool. It is not intended for competitive servers.
+BridgeLab is a practice tool. It is not intended for competitive servers.

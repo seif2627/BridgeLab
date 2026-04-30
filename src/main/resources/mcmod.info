@@ -1,14 +1,14 @@
 [
     {
-        "modid": "ghostbridgecoach",
+        "modid": "bridgelab",
         "name": "BridgeLab",
-        "description": "A client-side bridge training lab with live coaching, reviews, and practice tools.",
+        "description": "Advanced bridging training + ghost visualization mod for Minecraft 1.8.9",
         "version": "${version}",
         "mcversion": "${mcversion}",
         "authorList": ["cxwb"],
         "url": "",
         "credits": "cxwb",
-        "logoFile": "assets/ghostbridgecoach/textures/gui/bl_logo.png",
+        "logoFile": "assets/bridgelab/textures/gui/bridgelab_logo.png",
         "screenshots": []
     }
 ]
