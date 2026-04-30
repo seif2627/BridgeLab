@@ -41,7 +41,8 @@ public class BridgeLabSideBarOwned {
 
     public void draw(long vg, int x, int y, int height, InputHandler inputHandler, BridgeLabMouseState mouseState) {
         NanoVGHelper renderer = NanoVGHelper.INSTANCE;
-        renderer.drawRoundedRect(vg, x, y, WIDTH + 20, height, BridgeLabColors.SIDEBAR, 20.0F);
+        renderer.drawRoundedRect(vg, x, y, WIDTH, height, BridgeLabColors.SIDEBAR, 20.0F);
+        renderer.drawRoundedRect(vg, x + WIDTH - 20, y, 20, height, BridgeLabColors.SIDEBAR, 0.0F);
         drawBrandMark(vg, x + OUTER_PADDING, y + 22);
         renderer.drawText(vg, "BridgeLab", x + OUTER_PADDING + 48.0F, y + 39.0F,
             BridgeLabColors.TEXT, 22.0F, Fonts.SEMIBOLD);

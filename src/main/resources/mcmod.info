@@ -2,7 +2,7 @@
     {
         "modid": "bridgelab",
         "name": "BridgeLab",
-        "description": "Advanced bridging training + ghost visualization mod for Minecraft 1.8.9",
+        "description": "Train. Analyze. Improve.",
         "version": "${version}",
         "mcversion": "${mcversion}",
         "authorList": ["cxwb"],

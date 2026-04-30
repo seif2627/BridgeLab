@@ -758,7 +758,7 @@ public class BridgeLabOneConfig extends Config {
     }
 
     public static boolean isOneConfigHudActive() {
-        return activeHud != null && activeHud.isEnabled();
+        return false;
     }
 
     public static boolean isRealOneConfigActive() {
@@ -921,41 +921,25 @@ public class BridgeLabOneConfig extends Config {
             return;
         }
 
-        activeHud.setBridgeLabEnabled(hudEnabled);
+        activeHud.setBridgeLabEnabled(false);
         if (!hudEnabled && runtimeConfig != null && runtimeConfig.isFirstRunHintEnabled()) {
             runtimeConfig.dismissFirstRunHint();
         }
-        float editedScale = clampFloat(activeHud.getScale(), 0.60F, 1.25F);
-        if (lastAppliedHudScale >= 0.0F && Float.compare(editedScale, lastAppliedHudScale) != 0) {
-            hudScale = editedScale;
-        }
-        hudScale = clampFloat(hudScale, 0.60F, 1.25F);
-        boolean positionChangedBySettings = lastHudX != Integer.MIN_VALUE
-            && (hudXOption != lastHudX || hudYOption != lastHudY);
-        if (positionChangedBySettings) {
-            hudXOption = clampInt(hudXOption, 0, 800);
-            hudYOption = clampInt(hudYOption, 0, 450);
-            activeHud.setBridgeLabPosition(hudXOption, hudYOption);
+        if (runtimeConfig != null) {
+            hudEnabled = runtimeConfig.isHudEnabled();
+            hudXOption = runtimeConfig.getHudX();
+            hudYOption = runtimeConfig.getHudY();
+            hudScale = runtimeConfig.getHudScale();
         }
 
+        hudScale = clampFloat(hudScale, 0.60F, 1.25F);
+        activeHud.setBridgeLabPosition(hudXOption, hudYOption);
         activeHud.setScale(hudScale, false);
         activeHud.clampBridgeLabAppearance();
         hudScale = activeHud.getScale();
         lastAppliedHudScale = hudScale;
-
-        int hudX = clampInt(Math.round(activeHud.getHudX()), 0, 800);
-        int hudY = clampInt(Math.round(activeHud.getHudY()), 0, 450);
-        hudXOption = hudX;
-        hudYOption = hudY;
-        boolean moved = hudX != lastHudX || hudY != lastHudY;
-        boolean runtimeMoved = runtimeConfig.getHudX() != hudX || runtimeConfig.getHudY() != hudY;
-        if (moved && runtimeMoved) {
-            runtimeConfig.setHudX(hudX);
-            runtimeConfig.setHudY(hudY);
-            runtimeConfig.save();
-        }
-        lastHudX = hudX;
-        lastHudY = hudY;
+        lastHudX = hudXOption;
+        lastHudY = hudYOption;
     }
 
     private static void seedFromRuntime(BridgeLabConfig config) {
@@ -975,8 +959,8 @@ public class BridgeLabOneConfig extends Config {
         showCps = config.showCps();
         showTiming = config.showTiming();
         hudScale = clampFloat(config.getHudScale(), 0.60F, 1.25F);
-        hudXOption = clampInt(config.getHudX(), 0, 800);
-        hudYOption = clampInt(config.getHudY(), 0, 450);
+        hudXOption = Math.max(0, config.getHudX());
+        hudYOption = Math.max(0, config.getHudY());
         contentScale = clampFloat(config.getContentScale(), 0.80F, 1.20F);
         themeMode = themeToIndex(config.getTheme());
         blurEnabled = config.isBlurEnabled();
@@ -1280,8 +1264,8 @@ public class BridgeLabOneConfig extends Config {
     }
 
     private static void saveHudEditorState(int x, int y) {
-        hudXOption = clampInt(x, 0, 800);
-        hudYOption = clampInt(y, 0, 450);
+        hudXOption = Math.max(0, x);
+        hudYOption = Math.max(0, y);
         hudScale = clampFloat(hudScale, 0.60F, 1.25F);
         if (activeHud != null) {
             activeHud.setBridgeLabPosition(hudXOption, hudYOption);
@@ -2241,8 +2225,8 @@ public class BridgeLabOneConfig extends Config {
     }
 
     private static void syncHudPositionToRuntime() {
-        hudXOption = clampInt(hudXOption, 0, 800);
-        hudYOption = clampInt(hudYOption, 0, 450);
+        hudXOption = Math.max(0, hudXOption);
+        hudYOption = Math.max(0, hudYOption);
         if (activeHud != null) {
             activeHud.setBridgeLabPosition(hudXOption, hudYOption);
         }

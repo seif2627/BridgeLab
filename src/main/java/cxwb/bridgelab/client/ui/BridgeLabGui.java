@@ -11,9 +11,11 @@ import cxwb.bridgelab.client.ui.pages.BridgeLabPage;
 import cxwb.bridgelab.client.ui.pages.BridgeLabPlaceholderPage;
 import cxwb.bridgelab.client.ui.theme.BridgeLabColors;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Mouse;
+import org.lwjgl.input.Keyboard;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.lwjgl.input.Keyboard;
 
 /**
  * BridgeLab UI shell. It intentionally keeps the modern OneConfig-style
@@ -26,17 +28,17 @@ public class BridgeLabGui extends OneUIScreen {
     private static final int WINDOW_HEIGHT = 800;
     private static final int SIDEBAR_WIDTH = 224;
     private static final int HEADER_HEIGHT = 72;
-    private static final int CONTENT_PADDING = 16;
+    private static final int CONTENT_PADDING = 32;
     private static final int SEARCH_WIDTH = 248;
     private static final int SEARCH_HEIGHT = 40;
     private static final int CONTENT_WIDTH = WINDOW_WIDTH - SIDEBAR_WIDTH;
+    private static final int CONTENT_VIEWPORT_HEIGHT = WINDOW_HEIGHT - HEADER_HEIGHT - CONTENT_PADDING * 2;
 
     public static BridgeLabGui INSTANCE;
 
     private final BridgeLabSideBarOwned sideBar;
+    private final BridgeLabTextInputState searchInput = BridgeLabTextInputState.plain(32);
     protected BridgeLabPage currentPage;
-    private boolean searchFocused;
-    private String searchText = "";
 
     public BridgeLabGui() {
         INSTANCE = this;
@@ -47,11 +49,22 @@ public class BridgeLabGui extends OneUIScreen {
                     BridgeLabUiSettingsBridge.COACHING_MODE),
                 BridgeLabPlaceholderPage.row("Server Safe Mode", "On", BridgeLabPlaceholderPage.CONTROL_SWITCH,
                     BridgeLabUiSettingsBridge.SERVER_SAFE_MODE)),
+            BridgeLabPlaceholderPage.section("Practice Actions",
+                BridgeLabPlaceholderPage.row("Mark Start", "Mark", BridgeLabPlaceholderPage.CONTROL_BUTTON,
+                    BridgeLabUiSettingsBridge.MARK_START),
+                BridgeLabPlaceholderPage.row("Reset / Clear Placed Blocks", "Clear", BridgeLabPlaceholderPage.CONTROL_BUTTON,
+                    BridgeLabUiSettingsBridge.CLEAR_PLACED_BLOCKS),
+                BridgeLabPlaceholderPage.row("Setup World", "Setup", BridgeLabPlaceholderPage.CONTROL_BUTTON,
+                    BridgeLabUiSettingsBridge.SETUP_WORLD)),
             BridgeLabPlaceholderPage.section("Guided Speed",
                 BridgeLabPlaceholderPage.row("Speed Profile", "Straight", BridgeLabPlaceholderPage.CONTROL_DROPDOWN,
                     BridgeLabUiSettingsBridge.SPEED_PROFILE),
+                BridgeLabPlaceholderPage.row("Diagonal Face", "Face A", BridgeLabPlaceholderPage.CONTROL_DROPDOWN,
+                    BridgeLabUiSettingsBridge.DIAGONAL_FACE),
                 BridgeLabPlaceholderPage.row("Jump Pattern", "Normal", BridgeLabPlaceholderPage.CONTROL_DROPDOWN,
-                    BridgeLabUiSettingsBridge.JUMP_PATTERN)),
+                    BridgeLabUiSettingsBridge.JUMP_PATTERN),
+                BridgeLabPlaceholderPage.row("Blocks Before Jump", "2 Blocks", BridgeLabPlaceholderPage.CONTROL_DROPDOWN,
+                    BridgeLabUiSettingsBridge.BLOCKS_BEFORE_JUMP)),
             BridgeLabPlaceholderPage.section("Timing",
                 BridgeLabPlaceholderPage.row("Cue Sound", "On", BridgeLabPlaceholderPage.CONTROL_SWITCH,
                     BridgeLabUiSettingsBridge.CUE_SOUND),
@@ -92,7 +105,11 @@ public class BridgeLabGui extends OneUIScreen {
                 BridgeLabPlaceholderPage.row("Reset Appearance", "Reset", BridgeLabPlaceholderPage.CONTROL_BUTTON,
                     BridgeLabUiSettingsBridge.RESET_APPEARANCE)));
         this.sideBar = new BridgeLabSideBarOwned(bridgeLab, hud, presets, appearance);
-        setInitialPage(bridgeLab);
+        BridgeLabPage initialPage = pageByTitle(BridgeLabUiSettingsBridge.lastBridgeLabUiPage(),
+            bridgeLab, hud, presets, appearance);
+        setInitialPage(initialPage);
+        restoreCurrentPageScroll();
+        BridgeLabUiSettingsBridge.logPageRestored(initialPage.getTitle());
     }
 
     public BridgeLabGui(BridgeLabPage currentPage) {
@@ -123,18 +140,34 @@ public class BridgeLabGui extends OneUIScreen {
 
         renderer.drawDropShadow(vg, x, y, WINDOW_WIDTH, WINDOW_HEIGHT, 56, 0, 16);
         renderer.drawRoundedRect(vg, x, y, WINDOW_WIDTH, WINDOW_HEIGHT, BridgeLabColors.PANEL, 20.0F);
-        renderer.drawRoundedRect(vg, x, y, SIDEBAR_WIDTH + 20, WINDOW_HEIGHT, BridgeLabColors.SIDEBAR, 20.0F);
-        renderer.drawRoundedRect(vg, x + SIDEBAR_WIDTH - 20, y, WINDOW_WIDTH - SIDEBAR_WIDTH + 20, WINDOW_HEIGHT,
-            BridgeLabColors.PANEL, 20.0F);
-        renderer.drawRoundedRect(vg, x + SIDEBAR_WIDTH, y, WINDOW_WIDTH - SIDEBAR_WIDTH, HEADER_HEIGHT,
-            BridgeLabColors.TOP_BAR, 20.0F);
+        renderer.drawRoundedRect(vg, x, y, SIDEBAR_WIDTH, WINDOW_HEIGHT, BridgeLabColors.SIDEBAR, 20.0F);
+        renderer.drawRoundedRect(vg, x + SIDEBAR_WIDTH - 20, y, 20, WINDOW_HEIGHT, BridgeLabColors.SIDEBAR, 0.0F);
+        renderer.drawRoundedRect(vg, x + SIDEBAR_WIDTH, y, CONTENT_WIDTH, WINDOW_HEIGHT,
+            BridgeLabColors.PANEL, 0.0F);
+        renderer.drawRoundedRect(vg, x + SIDEBAR_WIDTH, y, CONTENT_WIDTH, HEADER_HEIGHT,
+            BridgeLabColors.TOP_BAR, 0.0F);
         renderer.drawLine(vg, x + SIDEBAR_WIDTH, y + HEADER_HEIGHT, x + WINDOW_WIDTH, y + HEADER_HEIGHT,
             1, BridgeLabColors.BORDER_SOFT);
-        renderer.drawLine(vg, x + SIDEBAR_WIDTH, y + 16, x + SIDEBAR_WIDTH, y + WINDOW_HEIGHT - 16,
+        renderer.drawLine(vg, x + SIDEBAR_WIDTH, y, x + SIDEBAR_WIDTH, y + WINDOW_HEIGHT,
             1, BridgeLabColors.BORDER_SOFT);
 
         sideBar.draw(vg, x, y, WINDOW_HEIGHT, inputHandler, mouseState);
         drawHeader(vg, x + SIDEBAR_WIDTH, y, mouseState);
+
+        if (currentPage != null) {
+            int wheelDelta = Mouse.getDWheel();
+            boolean contentHovered = mouseState.isHovered(x + SIDEBAR_WIDTH, y + HEADER_HEIGHT,
+            WINDOW_WIDTH - SIDEBAR_WIDTH, WINDOW_HEIGHT - HEADER_HEIGHT);
+            if (contentHovered && wheelDelta != 0) {
+                if (currentPage.handleMouseWheel(wheelDelta, CONTENT_VIEWPORT_HEIGHT)) {
+                    rememberCurrentPageScroll();
+                }
+            } else {
+                if (currentPage.clampScrollToViewport(CONTENT_VIEWPORT_HEIGHT)) {
+                    rememberCurrentPageScroll();
+                }
+            }
+        }
 
         ScissorHelper.INSTANCE.scissor(vg, x + SIDEBAR_WIDTH, y + HEADER_HEIGHT,
             WINDOW_WIDTH - SIDEBAR_WIDTH, WINDOW_HEIGHT - HEADER_HEIGHT);
@@ -152,16 +185,19 @@ public class BridgeLabGui extends OneUIScreen {
         }
         String previousTitle = currentPage == null ? "" : currentPage.getTitle();
         if (currentPage != null) {
+            rememberCurrentPageScroll();
             currentPage.finishUpAndClose();
         }
         if (page.parents.isEmpty()) {
             page.parents.add(page);
         }
         currentPage = page;
-        currentPage.setSearchQuery(searchText);
+        currentPage.setSearchQuery(searchInput.getText());
+        restoreCurrentPageScroll();
         sideBar.pageOpened(page.parents.get(0).getTitle());
         if (!previousTitle.equals(page.getTitle())) {
             LOGGER.info("[BRIDGELAB_UI] Page changed -> {}", page.getTitle());
+            BridgeLabUiSettingsBridge.rememberBridgeLabUiPage(page.getTitle());
         }
     }
 
@@ -184,26 +220,31 @@ public class BridgeLabGui extends OneUIScreen {
 
     @Override
     public void onKeyPressed(int keyCode, char typedChar, UKeyboard.Modifiers modifiers) {
-        if (!searchFocused) {
-            super.onKeyPressed(keyCode, typedChar, modifiers);
-            return;
-        }
-        if (keyCode == Keyboard.KEY_ESCAPE) {
-            searchFocused = false;
-            return;
-        }
-        if (keyCode == Keyboard.KEY_BACK) {
-            if (searchText.length() > 0) {
-                setSearchText(searchText.substring(0, searchText.length() - 1));
+        if (searchInput.isFocused()) {
+            if (keyCode == Keyboard.KEY_TAB) {
+                searchInput.setFocused(false);
+                if (currentPage != null) {
+                    currentPage.focusNextControl(GuiScreen.isShiftKeyDown());
+                }
+                return;
+            }
+            if (searchInput.handleKey(keyCode, typedChar)) {
+                syncSearchText();
             }
             return;
         }
-        if (typedChar >= 32 && typedChar != 127 && searchText.length() < 32) {
-            setSearchText(searchText + typedChar);
+        if (currentPage != null && currentPage.handleKeyPressed(keyCode, typedChar)) {
+            return;
         }
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            closeBridgeLabUi();
+            return;
+        }
+        super.onKeyPressed(keyCode, typedChar, modifiers);
     }
 
     void closeBridgeLabUi() {
+        rememberCurrentPageScroll();
         Minecraft minecraft = Minecraft.getMinecraft();
         minecraft.displayGuiScreen(null);
         try {
@@ -221,14 +262,14 @@ public class BridgeLabGui extends OneUIScreen {
         float searchY = y + 16.0F;
         boolean searchHovered = mouseState != null && mouseState.isHovered(searchX, searchY, SEARCH_WIDTH, SEARCH_HEIGHT);
         if (mouseState != null && mouseState.consumeClick("Search", searchX, searchY, SEARCH_WIDTH, SEARCH_HEIGHT)) {
-            searchFocused = true;
+            searchInput.setFocused(true);
             if (currentPage != null) {
-                currentPage.setSearchQuery(searchText);
+                currentPage.setSearchQuery(searchInput.getText());
             }
         } else if (mouseState != null && mouseState.hasAvailableClick() && !searchHovered) {
-            searchFocused = false;
+            searchInput.setFocused(false);
         }
-        float focusProgress = BridgeLabVisuals.motion("search-focus", searchFocused ? 1.0F : 0.0F);
+        float focusProgress = BridgeLabVisuals.motion("search-focus", searchInput.isFocused() ? 1.0F : 0.0F);
         float hoverProgress = BridgeLabVisuals.motion("search-hover", searchHovered ? 1.0F : 0.0F);
         int fieldColor = BridgeLabVisuals.mix(BridgeLabColors.FIELD, BridgeLabColors.FIELD_HOVER,
             Math.max(hoverProgress, focusProgress * 0.65F));
@@ -237,17 +278,24 @@ public class BridgeLabGui extends OneUIScreen {
         renderer.drawRoundedRect(vg, searchX, searchY, SEARCH_WIDTH, SEARCH_HEIGHT,
             fieldColor, 12.0F);
         renderer.drawHollowRoundRect(vg, searchX, searchY, SEARCH_WIDTH, SEARCH_HEIGHT,
-            borderColor, 12.0F, searchFocused ? 1.35F : 1.0F);
-        BridgeLabVisuals.drawSearchIcon(vg, searchX + 14.0F, searchY + 10.0F, 20.0F,
-            searchFocused ? BridgeLabColors.TEXT_MUTED : BridgeLabColors.TEXT_DISABLED);
+            borderColor, 12.0F, searchInput.isFocused() ? 1.35F : 1.0F);
+        float iconSize = 18.0F;
+        BridgeLabVisuals.drawSearchIcon(vg, searchX + 16.0F, searchY + (SEARCH_HEIGHT - iconSize) / 2.0F, iconSize,
+            searchInput.isFocused() ? BridgeLabColors.TEXT_MUTED : BridgeLabColors.TEXT_DISABLED);
+        String searchText = searchInput.getText();
         String text = searchText.length() == 0 ? "Search..." : searchText;
         int textColor = searchText.length() == 0 ? BridgeLabColors.TEXT_DISABLED : BridgeLabColors.TEXT;
-        renderer.drawText(vg, text, searchX + 46.0F,
+        float textX = searchX + 44.0F;
+        if (searchText.length() > 0) {
+            searchInput.drawSelection(vg, textX, searchY, SEARCH_HEIGHT, 12.0F, Fonts.MEDIUM,
+                BridgeLabVisuals.withAlpha(BridgeLabColors.ACCENT, 72));
+        }
+        renderer.drawText(vg, text, textX,
             BridgeLabVisuals.textBaseline(searchY, SEARCH_HEIGHT, 12.0F),
             textColor, 12.0F, Fonts.MEDIUM);
-        if (searchFocused && searchText.length() > 0 && (System.currentTimeMillis() / 520L) % 2L == 0L) {
-            float textWidth = renderer.getTextWidth(vg, searchText, 12.0F, Fonts.MEDIUM);
-            float cursorX = Math.min(searchX + SEARCH_WIDTH - 16.0F, searchX + 48.0F + textWidth);
+        if (searchInput.isFocused() && (System.currentTimeMillis() / 520L) % 2L == 0L) {
+            float cursorX = Math.min(searchX + SEARCH_WIDTH - 16.0F,
+                searchInput.caretX(vg, textX, 12.0F, Fonts.MEDIUM));
             renderer.drawLine(vg, cursorX, searchY + 12.0F, cursorX, searchY + 28.0F,
                 1.0F, BridgeLabColors.TEXT_MUTED);
         }
@@ -260,22 +308,47 @@ public class BridgeLabGui extends OneUIScreen {
         }
         if (currentPage != null) {
             sideBar.pageOpened(currentPage.getTitle());
-            currentPage.setSearchQuery(searchText);
+            currentPage.setSearchQuery(searchInput.getText());
         }
     }
 
-    private void setSearchText(String nextText) {
-        String safeText = nextText == null ? "" : nextText;
-        if (safeText.length() > 32) {
-            safeText = safeText.substring(0, 32);
-        }
-        if (safeText.equals(searchText)) {
-            return;
-        }
-        searchText = safeText;
+    private void syncSearchText() {
+        String searchText = searchInput.getText();
         if (currentPage != null) {
             currentPage.setSearchQuery(searchText);
+            currentPage.setScrollTarget(BridgeLabUiSettingsBridge.bridgeLabUiScroll(currentPage.getTitle()),
+                CONTENT_VIEWPORT_HEIGHT);
         }
         LOGGER.info("[BRIDGELAB_UI] Search changed -> {}", searchText);
+    }
+
+    private void rememberCurrentPageScroll() {
+        if (currentPage == null) {
+            return;
+        }
+        BridgeLabUiSettingsBridge.rememberBridgeLabUiScroll(currentPage.getTitle(), currentPage.getScrollTarget());
+    }
+
+    private void restoreCurrentPageScroll() {
+        if (currentPage == null) {
+            return;
+        }
+        int scroll = BridgeLabUiSettingsBridge.bridgeLabUiScroll(currentPage.getTitle());
+        currentPage.setScrollTarget(scroll, CONTENT_VIEWPORT_HEIGHT);
+        BridgeLabUiSettingsBridge.logScrollRestored(currentPage.getTitle(), currentPage.getScrollTarget());
+    }
+
+    private static BridgeLabPage pageByTitle(String title, BridgeLabPage bridgeLab, BridgeLabPage hud,
+                                             BridgeLabPage presets, BridgeLabPage appearance) {
+        if ("HUD".equals(title)) {
+            return hud;
+        }
+        if ("Presets".equals(title)) {
+            return presets;
+        }
+        if ("Appearance".equals(title)) {
+            return appearance;
+        }
+        return bridgeLab;
     }
 }

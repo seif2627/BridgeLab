@@ -2,7 +2,9 @@
 
 ![BridgeLab banner](src/main/resources/assets/bridgelab/textures/gui/bridgelab_banner.png)
 
-Advanced bridging training + ghost visualization mod for Minecraft 1.8.9.
+Train. Analyze. Improve.
+
+BridgeLab is an advanced bridging training and ghost visualization mod for Minecraft 1.8.9.
 
 ## Requirements
 
@@ -40,13 +42,13 @@ The built jar is generated under `build/libs/`.
 
 ## Current Status
 
-BridgeLab is being migrated onto its dedicated BridgeLab UI. The old OneConfig UI code remains in the repository as legacy/reference support while runtime sync and cleanup continue.
+BridgeLab uses its dedicated BridgeLab UI. OneConfig runtime support remains in place where the current compatibility layer still needs it.
 
 ## Development Notes
 
 - Do not remove the OneConfig dependency yet; some runtime bridge code still references it.
 - The active Java package, modid, resources, and config directory now use `bridgelab`.
-- On first run after the rebrand, BridgeLab copies legacy `ghostbridgecoach` config data into the new `bridgelab` config folder if the new folder does not already exist.
+- On first run after the rebrand, BridgeLab can copy legacy config data into the new `bridgelab` config folder if the new folder does not already exist.
 - User config and session data are stored under the normal Minecraft config folder:
   - `config/bridgelab/settings.properties`
   - `config/bridgelab/sessions/*.json`

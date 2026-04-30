@@ -44,20 +44,31 @@ public class BridgeLabPracticeHelper {
             return Result.failure("Practice World Setup is singleplayer only.");
         }
 
-        ICommandManager commandManager = server.getCommandManager();
         String playerName = mc.thePlayer.getName();
-        execute(commandManager, server, "time set day");
-        execute(commandManager, server, "weather clear 999999");
-        execute(commandManager, server, "difficulty peaceful");
-        execute(commandManager, server, "gamerule doDaylightCycle false");
-        execute(commandManager, server, "gamerule doMobSpawning false");
-        execute(commandManager, server, "gamerule keepInventory true");
+        executeQuietly(server, "time set day");
+        executeQuietly(server, "weather clear 999999");
+        executeQuietly(server, "difficulty peaceful");
+        executeQuietly(server, "gamerule doDaylightCycle false");
+        executeQuietly(server, "gamerule doMobSpawning false");
+        executeQuietly(server, "gamerule keepInventory true");
         executeQuietly(server, String.format(Locale.US, "spawnpoint %s %.0f %.0f %.0f",
             playerName,
             Math.floor(mc.thePlayer.posX),
             Math.floor(mc.thePlayer.posY),
             Math.floor(mc.thePlayer.posZ)));
         return Result.success("Practice world set to day, clear, peaceful, keepInventory, and no mob spawning.");
+    }
+
+    public Result setupWorldAndGiveBlocks() {
+        Result setup = applyPracticeWorldSetup();
+        if (setup == null || !setup.success) {
+            return setup;
+        }
+        Result blocks = giveBlocks();
+        if (blocks == null || !blocks.success) {
+            return blocks;
+        }
+        return Result.success("Practice world setup applied and blocks refilled.");
     }
 
     public Result giveBlocks() {
@@ -69,7 +80,7 @@ public class BridgeLabPracticeHelper {
 
         ICommandManager commandManager = server.getCommandManager();
         fillInventoryWithBlocks(commandManager, server, mc.thePlayer.getName());
-        return Result.success("Filled the hotbar and inventory with bridge blocks.");
+        return Result.success("Refilled the hotbar with bridge blocks.");
     }
 
     public Result setTimeDay() {
@@ -111,10 +122,7 @@ public class BridgeLabPracticeHelper {
 
         ICommandManager commandManager = server.getCommandManager();
         String playerName = mc.thePlayer.getName();
-        for (int slot = 0; slot < 9; slot++) {
-            execute(commandManager, server,
-                "replaceitem entity " + playerName + " slot.hotbar." + slot + " minecraft:wool 64 0");
-        }
+        fillInventoryWithBlocks(commandManager, server, playerName);
         return Result.success("Refilled the hotbar with bridge blocks.");
     }
 
@@ -171,6 +179,21 @@ public class BridgeLabPracticeHelper {
         return Result.success(clearedBlocks > 0
             ? "Reset the guided drill, cleared " + clearedBlocks + " tracked practice blocks, and returned to start."
             : "Reset the guided drill and returned to the marked practice start point.");
+    }
+
+    public Result clearTrackedPracticeBlocks() {
+        syncWorldContext();
+        IntegratedServer server = getIntegratedServer();
+        if (server == null || mc.thePlayer == null) {
+            return Result.failure("Clear Placed Blocks is singleplayer only.");
+        }
+        int clearedBlocks = clearTrackedGuidedPracticeBlocks(server);
+        if (engine != null) {
+            engine.resetGuidedDrillState(false);
+        }
+        return Result.success(clearedBlocks > 0
+            ? "Cleared " + clearedBlocks + " tracked practice blocks."
+            : "No tracked practice blocks to clear.");
     }
 
     public boolean autoReturnToMarkedStart() {
@@ -319,12 +342,8 @@ public class BridgeLabPracticeHelper {
 
     private void fillInventoryWithBlocks(ICommandManager commandManager, IntegratedServer server, String playerName) {
         for (int slot = 0; slot < 9; slot++) {
-            execute(commandManager, server,
+            executeQuietly(server,
                 "replaceitem entity " + playerName + " slot.hotbar." + slot + " minecraft:wool 64 0");
-        }
-        for (int slot = 0; slot < 27; slot++) {
-            execute(commandManager, server,
-                "replaceitem entity " + playerName + " slot.inventory." + slot + " minecraft:wool 64 0");
         }
     }
 

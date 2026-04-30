@@ -1,6 +1,7 @@
 package cxwb.bridgelab.client.ui;
 
 import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
+import cc.polyfrost.oneconfig.renderer.font.Font;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -18,6 +19,15 @@ public final class BridgeLabVisuals {
 
     public static float textBaseline(float y, float height, float fontSize) {
         return y + height / 2.0F + fontSize / 8.0F;
+    }
+
+    public static void drawCenteredText(long vg, String text, float x, float y, float width, float height,
+                                        int color, float fontSize, Font font) {
+        NanoVGHelper renderer = NanoVGHelper.INSTANCE;
+        String safeText = text == null ? "" : text;
+        float textWidth = renderer.getTextWidth(vg, safeText, fontSize, font);
+        renderer.drawText(vg, safeText, x + (width - textWidth) / 2.0F,
+            textBaseline(y, height, fontSize), color, fontSize, font);
     }
 
     public static float motion(String key, float target) {
@@ -42,6 +52,10 @@ public final class BridgeLabVisuals {
 
     public static int withAlpha(int color, int alpha) {
         return (clamp(alpha, 0, 255) << 24) | (color & 0x00FFFFFF);
+    }
+
+    public static float clamp01(float value) {
+        return clamp(value, 0.0F, 1.0F);
     }
 
     public static void drawChevron(long vg, float x, float y, float size, boolean up, int color) {

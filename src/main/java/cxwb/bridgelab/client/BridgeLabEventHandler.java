@@ -134,6 +134,7 @@ public class BridgeLabEventHandler {
             return;
         }
 
+        hudRenderer.render();
         renderDevOverlay();
     }
 

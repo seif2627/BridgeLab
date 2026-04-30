@@ -1,12 +1,15 @@
 package cxwb.bridgelab.client.ui;
 
 import cxwb.bridgelab.BridgeLabMod;
+import cxwb.bridgelab.client.hud.BridgeLabHudRenderer;
 import cxwb.bridgelab.client.ui.theme.BridgeLabColors;
 import cxwb.bridgelab.client.ui.legacy.oneconfig.BridgeLabOneConfig;
 import cxwb.bridgelab.client.ui.theme.Theme;
 import cxwb.bridgelab.core.config.BridgeLabConfig;
 import cxwb.bridgelab.features.detection.BridgeLabDetectionEngine;
+import cxwb.bridgelab.features.coaching.BridgeLabPracticeHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -20,7 +23,9 @@ public final class BridgeLabUiSettingsBridge {
 
     public static final String COACHING_MODE = "coachingMode";
     public static final String SPEED_PROFILE = "speedProfile";
+    public static final String DIAGONAL_FACE = "diagonalFace";
     public static final String JUMP_PATTERN = "jumpPattern";
+    public static final String BLOCKS_BEFORE_JUMP = "blocksBeforeJump";
     public static final String CUE_SOUND = "cueSound";
     public static final String SERVER_SAFE_MODE = "serverSafeMode";
     public static final String TARGET_INTERVAL = "targetInterval";
@@ -36,6 +41,9 @@ public final class BridgeLabUiSettingsBridge {
     public static final String ACCENT = "accent";
     public static final String ACCENT_PICKER = "accentPicker";
     public static final String RESET_APPEARANCE = "resetAppearance";
+    public static final String MARK_START = "markStart";
+    public static final String CLEAR_PLACED_BLOCKS = "clearPlacedBlocks";
+    public static final String SETUP_WORLD = "setupWorld";
 
     private static final Logger LOGGER = LogManager.getLogger("BridgeLab");
     static final int DEFAULT_ACCENT = 0xFF22C55E;
@@ -72,8 +80,15 @@ public final class BridgeLabUiSettingsBridge {
             return config.getGuidedSpeedVariantGroup() == BridgeLabConfig.GuidedSpeedVariantGroup.DIAGONAL
                 ? "Diagonal" : "Straight";
         }
+        if (DIAGONAL_FACE.equals(key)) {
+            return config.getGuidedDiagonalFace() == BridgeLabConfig.GuidedDiagonalFace.FACE_B ? "Face B" : "Face A";
+        }
         if (JUMP_PATTERN.equals(key)) {
             return config.getGuidedSpeedMutation() == BridgeLabConfig.GuidedSpeedMutation.JUMP ? "Jump" : "Normal";
+        }
+        if (BLOCKS_BEFORE_JUMP.equals(key)) {
+            int blocks = config.getGuidedBlocksBeforeJump();
+            return blocks + (blocks == 1 ? " Block" : " Blocks");
         }
         if (CUE_SOUND.equals(key)) {
             return onOff(config.isCueSoundEnabled());
@@ -143,8 +158,14 @@ public final class BridgeLabUiSettingsBridge {
         if (SPEED_PROFILE.equals(key)) {
             return new String[] {"Straight", "Diagonal"};
         }
+        if (DIAGONAL_FACE.equals(key)) {
+            return new String[] {"Face A", "Face B"};
+        }
         if (JUMP_PATTERN.equals(key)) {
             return new String[] {"Normal", "Jump"};
+        }
+        if (BLOCKS_BEFORE_JUMP.equals(key)) {
+            return new String[] {"0 Blocks", "1 Block", "2 Blocks", "3 Blocks"};
         }
         if (THEME_MODE.equals(key)) {
             return new String[] {"Dark", "Light"};
@@ -167,6 +188,9 @@ public final class BridgeLabUiSettingsBridge {
     }
 
     public static void setDropdown(String key, String value) {
+        if (!isEnabled(key)) {
+            return;
+        }
         BridgeLabConfig config = config();
         if (config == null || key == null) {
             logNotWired(key);
@@ -188,6 +212,15 @@ public final class BridgeLabUiSettingsBridge {
             syncAndLog("speedProfile", variant.name());
             return;
         }
+        if (DIAGONAL_FACE.equals(key)) {
+            BridgeLabConfig.GuidedDiagonalFace face = "Face B".equals(value)
+                ? BridgeLabConfig.GuidedDiagonalFace.FACE_B
+                : BridgeLabConfig.GuidedDiagonalFace.FACE_A;
+            config.setGuidedDiagonalFace(face);
+            BridgeLabOneConfig.diagonalFace = face == BridgeLabConfig.GuidedDiagonalFace.FACE_B ? 1 : 0;
+            syncAndLog("diagonalFace", face.name());
+            return;
+        }
         if (JUMP_PATTERN.equals(key)) {
             BridgeLabConfig.GuidedSpeedMutation mutation = "Jump".equals(value)
                 ? BridgeLabConfig.GuidedSpeedMutation.JUMP
@@ -195,6 +228,13 @@ public final class BridgeLabUiSettingsBridge {
             config.setGuidedSpeedMutation(mutation);
             BridgeLabOneConfig.speedMutation = mutation == BridgeLabConfig.GuidedSpeedMutation.JUMP ? 1 : 0;
             syncAndLog("jumpPattern", mutation.name());
+            return;
+        }
+        if (BLOCKS_BEFORE_JUMP.equals(key)) {
+            int blocks = blocksBeforeJumpFromLabel(value);
+            config.setGuidedBlocksBeforeJump(blocks);
+            BridgeLabOneConfig.blocksBeforeJump = config.getGuidedBlocksBeforeJump();
+            syncAndLog("blocksBeforeJump", Integer.toString(config.getGuidedBlocksBeforeJump()));
             return;
         }
         if (THEME_MODE.equals(key)) {
@@ -209,6 +249,9 @@ public final class BridgeLabUiSettingsBridge {
     }
 
     public static void setSwitch(String key, boolean enabled) {
+        if (!isEnabled(key)) {
+            return;
+        }
         BridgeLabConfig config = config();
         if (config == null || key == null) {
             logNotWired(key);
@@ -236,6 +279,9 @@ public final class BridgeLabUiSettingsBridge {
     }
 
     public static void setSlider(String key, float position) {
+        if (!isEnabled(key)) {
+            return;
+        }
         BridgeLabConfig config = config();
         if (config == null || key == null) {
             logNotWired(key);
@@ -267,6 +313,9 @@ public final class BridgeLabUiSettingsBridge {
     }
 
     public static void clickButton(String key, String label) {
+        if (!isEnabled(key)) {
+            return;
+        }
         if (EDIT_HUD.equals(key)) {
             openHudEditor();
             return;
@@ -309,6 +358,11 @@ public final class BridgeLabUiSettingsBridge {
             BridgeLabOneConfig.themeMode = 0;
             BridgeLabColors.apply(Theme.DARK, DEFAULT_ACCENT);
             syncAndLog("resetAppearance", "Dark " + toHex(DEFAULT_ACCENT));
+            logAppearanceReset();
+            return;
+        }
+        if (MARK_START.equals(key) || CLEAR_PLACED_BLOCKS.equals(key) || SETUP_WORLD.equals(key)) {
+            runPracticeAction(key);
             return;
         }
         logNotWired(label);
@@ -332,9 +386,15 @@ public final class BridgeLabUiSettingsBridge {
             logNotWired(EDIT_HUD);
             return;
         }
-        int hudX = clampInt(x, 0, 800);
-        int hudY = clampInt(y, 0, 450);
         float hudScale = Math.max(0.60F, Math.min(1.25F, scale));
+        ScaledResolution resolution = new ScaledResolution(Minecraft.getMinecraft());
+        int screenWidth = Math.max(1, resolution.getScaledWidth());
+        int screenHeight = Math.max(1, resolution.getScaledHeight());
+        BridgeLabHudRenderer.HudCard card = hudCardFor(hudScale);
+        int maxX = Math.max(0, screenWidth - (card == null ? 1 : card.scaledWidth) - 8);
+        int maxY = Math.max(0, screenHeight - (card == null ? 1 : card.scaledHeight) - 8);
+        int hudX = clampInt(x, 0, maxX);
+        int hudY = clampInt(y, 0, maxY);
         config.setHudX(hudX);
         config.setHudY(hudY);
         config.setHudScale(hudScale);
@@ -343,6 +403,14 @@ public final class BridgeLabUiSettingsBridge {
         BridgeLabOneConfig.hudYOption = hudY;
         BridgeLabOneConfig.hudScale = hudScale;
         syncAndLog("editHud", hudX + "," + hudY + "," + String.format(Locale.US, "%.2f", Float.valueOf(hudScale)));
+    }
+
+    private static BridgeLabHudRenderer.HudCard hudCardFor(float hudScale) {
+        BridgeLabMod mod = BridgeLabMod.getInstance();
+        if (mod == null || mod.getEventHandler() == null) {
+            return null;
+        }
+        return mod.getEventHandler().getHudRenderer().measureEditorPreviewCard(hudScale);
     }
 
     public static int currentHudX() {
@@ -368,8 +436,125 @@ public final class BridgeLabUiSettingsBridge {
         logNotWired(name);
     }
 
+    public static void logAccentPickerOpened() {
+        LOGGER.info("[BRIDGELAB_UI] Accent picker opened");
+    }
+
+    public static void logAccentChanged(int color) {
+        LOGGER.info("[BRIDGELAB_UI] Accent changed -> {}", toHex(color));
+    }
+
+    public static void logAccentSaved(int color) {
+        LOGGER.info("[BRIDGELAB_UI] Accent saved -> {}", toHex(color));
+    }
+
+    public static void logAppearanceReset() {
+        LOGGER.info("[BRIDGELAB_UI] Appearance reset");
+    }
+
+    public static String lastBridgeLabUiPage() {
+        BridgeLabConfig config = config();
+        return config == null ? "BridgeLab" : config.getLastBridgeLabUiPage();
+    }
+
+    public static void rememberBridgeLabUiPage(String page) {
+        BridgeLabConfig config = config();
+        if (config == null) {
+            return;
+        }
+        config.setLastBridgeLabUiPage(page);
+        LOGGER.info("[BRIDGELAB_UI] Page remembered -> {}", config.getLastBridgeLabUiPage());
+    }
+
+    public static void logPageRestored(String page) {
+        LOGGER.info("[BRIDGELAB_UI] Page restored -> {}", safe(page));
+    }
+
+    public static int bridgeLabUiScroll(String page) {
+        BridgeLabConfig config = config();
+        return config == null ? 0 : config.getBridgeLabUiScroll(page);
+    }
+
+    public static void rememberBridgeLabUiScroll(String page, int value) {
+        BridgeLabConfig config = config();
+        if (config == null) {
+            return;
+        }
+        int safeValue = Math.max(0, value);
+        if (config.getBridgeLabUiScroll(page) == safeValue) {
+            return;
+        }
+        config.setBridgeLabUiScroll(page, safeValue);
+        LOGGER.info("[BRIDGELAB_UI] Scroll remembered -> {}={}", safe(page), Integer.valueOf(safeValue));
+    }
+
+    public static void logScrollRestored(String page, int value) {
+        LOGGER.info("[BRIDGELAB_UI] Scroll restored -> {}={}", safe(page), Integer.valueOf(Math.max(0, value)));
+    }
+
+    public static boolean isEnabled(String key) {
+        if (key == null || key.length() == 0) {
+            return true;
+        }
+        BridgeLabConfig config = config();
+        if (config == null) {
+            return true;
+        }
+        BridgeLabConfig.CoachingMode mode = config.getCoachingMode();
+        if (isGuidedOnlyControl(key)) {
+            return mode == BridgeLabConfig.CoachingMode.GUIDED;
+        }
+        if (TARGET_INTERVAL.equals(key) || TOLERANCE.equals(key) || CUE_SOUND.equals(key)) {
+            return mode != BridgeLabConfig.CoachingMode.OFF;
+        }
+        if (MARK_START.equals(key) || CLEAR_PLACED_BLOCKS.equals(key) || SETUP_WORLD.equals(key)) {
+            return mode == BridgeLabConfig.CoachingMode.GUIDED && !config.isMultiplayerSafeMode();
+        }
+        return true;
+    }
+
+    public static String disabledReason(String key) {
+        if (key == null || key.length() == 0 || isEnabled(key)) {
+            return "";
+        }
+        BridgeLabConfig config = config();
+        if (config == null) {
+            return "";
+        }
+        BridgeLabConfig.CoachingMode mode = config.getCoachingMode();
+        if (MARK_START.equals(key) || CLEAR_PLACED_BLOCKS.equals(key) || SETUP_WORLD.equals(key)) {
+            if (mode != BridgeLabConfig.CoachingMode.GUIDED) {
+                return "Enable Guided Drill first";
+            }
+            if (config.isMultiplayerSafeMode()) {
+                return "Disabled in Server Safe Mode";
+            }
+        }
+        if (isGuidedOnlyControl(key)) {
+            return mode == BridgeLabConfig.CoachingMode.OFF ? "Enable Guided Drill first" : "Guided Drill only";
+        }
+        if (TARGET_INTERVAL.equals(key) || TOLERANCE.equals(key) || CUE_SOUND.equals(key)) {
+            return "Enable coaching first";
+        }
+        return "Disabled";
+    }
+
+    public static boolean shouldShow(String key) {
+        BridgeLabConfig config = config();
+        if (config == null || key == null) {
+            return true;
+        }
+        if (DIAGONAL_FACE.equals(key)) {
+            return config.getGuidedSpeedVariantGroup() == BridgeLabConfig.GuidedSpeedVariantGroup.DIAGONAL;
+        }
+        if (BLOCKS_BEFORE_JUMP.equals(key)) {
+            return config.getGuidedSpeedMutation() == BridgeLabConfig.GuidedSpeedMutation.JUMP;
+        }
+        return true;
+    }
+
     private static void openAccentPicker() {
-        LOGGER.info("[BRIDGELAB_UI] Setting changed -> accentPicker=open");
+        logAccentPickerOpened();
         Minecraft.getMinecraft().displayGuiScreen(new BridgeLabAccentColorGui(BridgeLabGui.INSTANCE));
     }
 
@@ -393,6 +578,56 @@ public final class BridgeLabUiSettingsBridge {
         LOGGER.info("[BRIDGELAB_UI] Setting changed -> {}={}", label, preset.getDisplayName());
     }
 
+    private static void runPracticeAction(String key) {
+        BridgeLabMod mod = BridgeLabMod.getInstance();
+        BridgeLabConfig config = mod == null ? null : mod.getConfig();
+        BridgeLabDetectionEngine engine = mod == null ? null : mod.getEngine();
+        if (config == null || engine == null) {
+            logNotWired(key);
+            return;
+        }
+        BridgeLabPracticeHelper helper = new BridgeLabPracticeHelper(config, engine);
+        String logName = practiceLogName(key);
+        LOGGER.info("[BRIDGELAB_UI] Practice action -> {}", logName);
+        if (config.isMultiplayerSafeMode()) {
+            helper.showResult(BridgeLabPracticeHelper.Result.failure("Disabled in Server Safe Mode."));
+            return;
+        }
+
+        BridgeLabPracticeHelper.Result result;
+        if (MARK_START.equals(key)) {
+            result = helper.markStartPoint();
+        } else if (CLEAR_PLACED_BLOCKS.equals(key)) {
+            result = helper.clearTrackedPracticeBlocks();
+        } else if (SETUP_WORLD.equals(key)) {
+            result = helper.setupWorldAndGiveBlocks();
+        } else {
+            logNotWired(key);
+            return;
+        }
+        helper.showResult(result);
+    }
+
+    private static String practiceLogName(String key) {
+        if (MARK_START.equals(key)) {
+            return "markStart";
+        }
+        if (CLEAR_PLACED_BLOCKS.equals(key)) {
+            return "clearPlacedBlocks";
+        }
+        if (SETUP_WORLD.equals(key)) {
+            return "setupWorld";
+        }
+        return safe(key);
+    }
+
+    private static boolean isGuidedOnlyControl(String key) {
+        return SPEED_PROFILE.equals(key)
+            || DIAGONAL_FACE.equals(key)
+            || JUMP_PATTERN.equals(key)
+            || BLOCKS_BEFORE_JUMP.equals(key);
+    }
+
     private static void mirrorTraining(BridgeLabConfig config) {
         BridgeLabOneConfig.coachingMode = coachingModeIndex(config.getCoachingMode());
         BridgeLabOneConfig.speedVariant =
@@ -400,6 +635,8 @@ public final class BridgeLabUiSettingsBridge {
         BridgeLabOneConfig.speedMutation =
             config.getGuidedSpeedMutation() == BridgeLabConfig.GuidedSpeedMutation.JUMP ? 1 : 0;
         BridgeLabOneConfig.blocksBeforeJump = config.getGuidedBlocksBeforeJump();
+        BridgeLabOneConfig.diagonalFace =
+            config.getGuidedDiagonalFace() == BridgeLabConfig.GuidedDiagonalFace.FACE_B ? 1 : 0;
     }
 
     private static BridgeLabConfig config() {
@@ -447,6 +684,21 @@ public final class BridgeLabUiSettingsBridge {
         return 0;
     }
 
+    private static int blocksBeforeJumpFromLabel(String value) {
+        if (value == null) {
+            return 2;
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() == 0) {
+            return 2;
+        }
+        try {
+            return Math.max(0, Math.min(3, Integer.parseInt(trimmed.substring(0, 1))));
+        } catch (NumberFormatException ignored) {
+            return 2;
+        }
+    }
+
     private static BridgeLabConfig.GuidedPreset resolveStraightJumpPreset(BridgeLabConfig config) {
         int blocks = config == null ? 2 : config.getGuidedBlocksBeforeJump();
         switch (blocks) {
@@ -483,6 +735,9 @@ public final class BridgeLabUiSettingsBridge {
         }
         if ("Speed Profile".equals(label)) {
             return new String[] {"Straight", "Diagonal"};
+        }
+        if ("Diagonal Face".equals(label)) {
+            return new String[] {"Face A", "Face B"};
         }
         if ("Jump Pattern".equals(label)) {
             return new String[] {"Normal", "Jump"};

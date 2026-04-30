@@ -308,7 +308,12 @@ public class BridgeLabConfig {
     private GroundTruthLabel devCurrentLabel = GroundTruthLabel.SPEED_BRIDGE;
     private boolean devUseGzip = false;
     private int lastPanelTab = 0;
+    private String lastBridgeLabUiPage = "BridgeLab";
     private final int[] tabScrollOffsets = new int[PANEL_PAGE_COUNT];
+    private int bridgeLabUiScrollBridgeLab = 0;
+    private int bridgeLabUiScrollHud = 0;
+    private int bridgeLabUiScrollPresets = 0;
+    private int bridgeLabUiScrollAppearance = 0;
     private int reviewSegmentSeconds = 3;
     private String activeWorldKey = "";
     private boolean markedStartSet = false;
@@ -427,9 +432,14 @@ public class BridgeLabConfig {
         devCurrentLabel = GroundTruthLabel.SPEED_BRIDGE;
         devUseGzip = false;
         lastPanelTab = 0;
+        lastBridgeLabUiPage = "BridgeLab";
         for (int index = 0; index < tabScrollOffsets.length; index++) {
             tabScrollOffsets[index] = 0;
         }
+        bridgeLabUiScrollBridgeLab = 0;
+        bridgeLabUiScrollHud = 0;
+        bridgeLabUiScrollPresets = 0;
+        bridgeLabUiScrollAppearance = 0;
         reviewSegmentSeconds = 3;
         activeWorldKey = "";
         markedStartSet = false;
@@ -524,9 +534,14 @@ public class BridgeLabConfig {
         devCurrentLabel = GroundTruthLabel.fromString(properties.getProperty("devCurrentLabel"), GroundTruthLabel.SPEED_BRIDGE);
         devUseGzip = getBoolean(properties, "devUseGzip", false);
         lastPanelTab = clampPanelTab(getInt(properties, "lastPanelTab", 0));
+        lastBridgeLabUiPage = sanitizeBridgeLabUiPage(properties.getProperty("lastBridgeLabUiPage"));
         for (int index = 0; index < tabScrollOffsets.length; index++) {
             tabScrollOffsets[index] = Math.max(0, getInt(properties, "tabScroll." + index, 0));
         }
+        bridgeLabUiScrollBridgeLab = Math.max(0, getInt(properties, "bridgeLabUiScroll.BridgeLab", 0));
+        bridgeLabUiScrollHud = Math.max(0, getInt(properties, "bridgeLabUiScroll.HUD", 0));
+        bridgeLabUiScrollPresets = Math.max(0, getInt(properties, "bridgeLabUiScroll.Presets", 0));
+        bridgeLabUiScrollAppearance = Math.max(0, getInt(properties, "bridgeLabUiScroll.Appearance", 0));
         reviewSegmentSeconds = clampReviewSegmentSeconds(getInt(properties, "reviewSegmentSeconds", 3));
         guidedDiagonalFace = GuidedDiagonalFace.fromString(properties.getProperty("guidedDiagonalFace"),
             GuidedDiagonalFace.FACE_A);
@@ -598,9 +613,14 @@ public class BridgeLabConfig {
         properties.setProperty("devCurrentLabel", devCurrentLabel.name());
         properties.setProperty("devUseGzip", Boolean.toString(devUseGzip));
         properties.setProperty("lastPanelTab", Integer.toString(lastPanelTab));
+        properties.setProperty("lastBridgeLabUiPage", sanitizeBridgeLabUiPage(lastBridgeLabUiPage));
         for (int index = 0; index < tabScrollOffsets.length; index++) {
             properties.setProperty("tabScroll." + index, Integer.toString(Math.max(0, tabScrollOffsets[index])));
         }
+        properties.setProperty("bridgeLabUiScroll.BridgeLab", Integer.toString(Math.max(0, bridgeLabUiScrollBridgeLab)));
+        properties.setProperty("bridgeLabUiScroll.HUD", Integer.toString(Math.max(0, bridgeLabUiScrollHud)));
+        properties.setProperty("bridgeLabUiScroll.Presets", Integer.toString(Math.max(0, bridgeLabUiScrollPresets)));
+        properties.setProperty("bridgeLabUiScroll.Appearance", Integer.toString(Math.max(0, bridgeLabUiScrollAppearance)));
         properties.setProperty("reviewSegmentSeconds", Integer.toString(reviewSegmentSeconds));
         properties.setProperty("guidedDiagonalFace", guidedDiagonalFace.getId());
         properties.setProperty("openPanelKeyCode", Integer.toString(openPanelKeyCode));
@@ -1093,6 +1113,60 @@ public class BridgeLabConfig {
         this.lastPanelTab = clampPanelTab(tab);
     }
 
+    public String getLastBridgeLabUiPage() {
+        return sanitizeBridgeLabUiPage(lastBridgeLabUiPage);
+    }
+
+    public void setLastBridgeLabUiPage(String page) {
+        String safePage = sanitizeBridgeLabUiPage(page);
+        if (safePage.equals(lastBridgeLabUiPage)) {
+            return;
+        }
+        this.lastBridgeLabUiPage = safePage;
+        save();
+    }
+
+    public int getBridgeLabUiScroll(String page) {
+        String safePage = sanitizeBridgeLabUiPage(page);
+        if ("HUD".equals(safePage)) {
+            return Math.max(0, bridgeLabUiScrollHud);
+        }
+        if ("Presets".equals(safePage)) {
+            return Math.max(0, bridgeLabUiScrollPresets);
+        }
+        if ("Appearance".equals(safePage)) {
+            return Math.max(0, bridgeLabUiScrollAppearance);
+        }
+        return Math.max(0, bridgeLabUiScrollBridgeLab);
+    }
+
+    public void setBridgeLabUiScroll(String page, int scroll) {
+        String safePage = sanitizeBridgeLabUiPage(page);
+        int safeScroll = Math.max(0, scroll);
+        if ("HUD".equals(safePage)) {
+            if (bridgeLabUiScrollHud == safeScroll) {
+                return;
+            }
+            bridgeLabUiScrollHud = safeScroll;
+        } else if ("Presets".equals(safePage)) {
+            if (bridgeLabUiScrollPresets == safeScroll) {
+                return;
+            }
+            bridgeLabUiScrollPresets = safeScroll;
+        } else if ("Appearance".equals(safePage)) {
+            if (bridgeLabUiScrollAppearance == safeScroll) {
+                return;
+            }
+            bridgeLabUiScrollAppearance = safeScroll;
+        } else {
+            if (bridgeLabUiScrollBridgeLab == safeScroll) {
+                return;
+            }
+            bridgeLabUiScrollBridgeLab = safeScroll;
+        }
+        save();
+    }
+
     public int getTabScrollOffset(int tab) {
         int safeTab = clampPanelTab(tab);
         return Math.max(0, tabScrollOffsets[safeTab]);
@@ -1242,6 +1316,13 @@ public class BridgeLabConfig {
 
     private int clampPanelTab(int tab) {
         return Math.max(0, Math.min(PANEL_PAGE_COUNT - 1, tab));
+    }
+
+    private String sanitizeBridgeLabUiPage(String page) {
+        if ("HUD".equals(page) || "Presets".equals(page) || "Appearance".equals(page)) {
+            return page;
+        }
+        return "BridgeLab";
     }
 
     private int clampReviewSegmentSeconds(int seconds) {
